@@ -1,0 +1,25 @@
+{"ticket": "Alert 21:27:06Z, app swarm-lab-REDACTED: health checks failing: web 1 of 1 machines failing (iad 1); api 1 of 1 machines failing (iad 1); partner 0 of 1 machines failing. Find the cause and fix it.", "signatures": ["S1: api in iad 1, release v10: started; http critical (500 Internal Server Error | worker pool exhausted: 0 of 8 workers free) [1 machine(s)]", "S2: web in iad 1, release v6: started; http critical (503 Service Unavailable | upstream unavailable) [1 machine(s)]", "S3: partner in iad 1, release v1, partner-owned: healthy [1 machine(s)]", "S4: web in iad 1, release v3: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-03T21:27:06Z", "event": "ticket_opened", "t": 0.354}
+{"scouts": 6, "signatures": 4, "ts": "2026-12-03T21:27:06Z", "event": "plan", "t": 0.354}
+{"agent": "scout-S1-2", "prompt_tokens": 160, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.355}
+{"agent": "scout-S1-3", "prompt_tokens": 156, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.356}
+{"agent": "scout-S1-1", "prompt_tokens": 154, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.356}
+{"agent": "scout-S2-1", "prompt_tokens": 148, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.356}
+{"agent": "scout-S2-2", "prompt_tokens": 154, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.356}
+{"agent": "scout-S2-3", "prompt_tokens": 150, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.357}
+{"agent": "scout-S1-2", "tool": "machine", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-03T21:27:06Z", "event": "tool_call", "t": 0.357}
+{"agent": "scout-S1-3", "tool": "machine", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-03T21:27:06Z", "event": "tool_call", "t": 0.357}
+{"agent": "scout-S1-1", "tool": "machine", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-03T21:27:06Z", "event": "tool_call", "t": 0.357}
+{"agent": "scout-S2-1", "tool": "machine", "args": {"id": "8e661ea7e939d8"}, "ts": "2026-12-03T21:27:06Z", "event": "tool_call", "t": 0.357}
+{"agent": "scout-S2-2", "tool": "machine", "args": {"id": "8e661ea7e939d8"}, "ts": "2026-12-03T21:27:06Z", "event": "tool_call", "t": 0.357}
+{"agent": "scout-S2-3", "tool": "machine", "args": {"id": "8e661ea7e939d8"}, "ts": "2026-12-03T21:27:06Z", "event": "tool_call", "t": 0.357}
+{"agent": "scout-S1-2", "prompt_tokens": 447, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.358}
+{"agent": "scout-S1-3", "prompt_tokens": 443, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.358}
+{"agent": "scout-S1-1", "prompt_tokens": 441, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.358}
+{"agent": "scout-S2-1", "prompt_tokens": 401, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.358}
+{"agent": "scout-S2-2", "prompt_tokens": 407, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.358}
+{"agent": "scout-S2-3", "prompt_tokens": 403, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.358}
+{"agent": "lead", "prompt_tokens": 470, "completion_tokens": 40, "ts": "2026-12-03T21:27:06Z", "event": "llm_call", "t": 0.359}
+{"diagnosis": "the oracle knows", "plan": [["restart_machine", "S1", "", 0]], "escalate": null, "ts": "2026-12-03T21:27:06Z", "event": "decision", "t": 0.359}
+{"group": "api", "index": 0, "size": 1, "canary": true, "ts": "2026-12-03T21:27:06Z", "event": "wave", "t": 0.705}
+{"machine": "8d97914fe1e758", "action": "restart_machine", "signature": "S1", "to_release": "", "executed": true, "verified": true, "undone": false, "reason": "verified: started; http passing (ok)", "seconds": 22.9, "ts": "2026-12-03T21:27:29Z", "event": "action_result", "t": 23.626}
+{"status": "resolved_auto", "actions": 1, "sick_after": [], "ts": "2026-12-03T21:28:34Z", "event": "ticket_done", "t": 88.437}

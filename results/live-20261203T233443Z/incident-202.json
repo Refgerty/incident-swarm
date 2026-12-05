@@ -1,0 +1,22 @@
+{
+ "seed": 202,
+ "title": "wedged_process on api + hung_process on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "partially_resolved",
+ "outcome_ok": false,
+ "diagnosis_ok": false,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 1,
+ "verified": 1,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 55,
+ "tokens": 234676,
+ "seconds": 210.61886887499895,
+ "notes": [
+  "missed wedged_process on api: expected restart_machine",
+  "missed hung_process on web: expected restart_machine"
+ ]
+}

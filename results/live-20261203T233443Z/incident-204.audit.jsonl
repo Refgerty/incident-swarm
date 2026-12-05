@@ -1,0 +1,40 @@
+{"ticket": "Alert 10:28:38Z, app swarm-lab-REDACTED: health checks failing: web 1 of 1 machines failing (iad 1); api 0 of 1 machines failing; partner 0 of 1 machines failing. Find the cause and fix it.", "signatures": ["S1: web in iad 1, release v19: stopped; http warning (the machine hasn't started); last exit oom_killed [1 machine(s)]", "S2: api in iad 1, release v21: healthy [1 machine(s)]", "S3: partner in iad 1, release v1, partner-owned: healthy [1 machine(s)]", "S4: web in iad 1, release v19: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-04T10:28:38Z", "event": "ticket_opened", "t": 0.349}
+{"scouts": 3, "signatures": 4, "ts": "2026-12-04T10:28:38Z", "event": "plan", "t": 0.349}
+{"agent": "scout-S1-1", "prompt_tokens": 3075, "completion_tokens": 17, "ts": "2026-12-04T10:28:39Z", "event": "llm_call", "t": 1.92}
+{"agent": "scout-S1-2", "prompt_tokens": 3076, "completion_tokens": 17, "ts": "2026-12-04T10:28:39Z", "event": "llm_call", "t": 1.92}
+{"agent": "scout-S1-1", "tool": "releases", "args": {"group": "web"}, "ts": "2026-12-04T10:28:39Z", "event": "tool_call", "t": 1.92}
+{"agent": "scout-S1-2", "tool": "releases", "args": {"group": "web"}, "ts": "2026-12-04T10:28:39Z", "event": "tool_call", "t": 1.921}
+{"agent": "scout-S1-3", "prompt_tokens": 3073, "completion_tokens": 17, "ts": "2026-12-04T10:28:40Z", "event": "llm_call", "t": 2.195}
+{"agent": "scout-S1-3", "tool": "releases", "args": {"group": "web"}, "ts": "2026-12-04T10:28:40Z", "event": "tool_call", "t": 2.195}
+{"agent": "scout-S1-2", "prompt_tokens": 3627, "completion_tokens": 16, "ts": "2026-12-04T10:28:40Z", "event": "llm_call", "t": 2.498}
+{"agent": "scout-S1-2", "tool": "group", "args": {"name": "web"}, "ts": "2026-12-04T10:28:40Z", "event": "tool_call", "t": 2.498}
+{"agent": "scout-S1-1", "prompt_tokens": 3626, "completion_tokens": 28, "ts": "2026-12-04T10:28:41Z", "event": "llm_call", "t": 3.04}
+{"agent": "scout-S1-1", "tool": "compare", "args": {"a": "8e661ea7e939d8", "b": ""}, "ts": "2026-12-04T10:28:41Z", "event": "tool_call", "t": 3.04}
+{"agent": "scout-S1-3", "prompt_tokens": 3624, "completion_tokens": 16, "ts": "2026-12-04T10:28:41Z", "event": "llm_call", "t": 3.041}
+{"agent": "scout-S1-3", "tool": "group", "args": {"name": "web"}, "ts": "2026-12-04T10:28:41Z", "event": "tool_call", "t": 3.041}
+{"agent": "scout-S1-2", "prompt_tokens": 3714, "completion_tokens": 37, "ts": "2026-12-04T10:28:41Z", "event": "llm_call", "t": 3.146}
+{"agent": "scout-S1-2", "tool": "compare", "args": {"a": "8e661ea7e939d8", "b": "83d3d67a747498"}, "ts": "2026-12-04T10:28:41Z", "event": "tool_call", "t": 3.146}
+{"agent": "scout-S1-1", "prompt_tokens": 3686, "completion_tokens": 16, "ts": "2026-12-04T10:28:41Z", "event": "llm_call", "t": 3.75}
+{"agent": "scout-S1-1", "tool": "group", "args": {"name": "web"}, "ts": "2026-12-04T10:28:41Z", "event": "tool_call", "t": 3.75}
+{"agent": "scout-S1-3", "prompt_tokens": 3711, "completion_tokens": 37, "ts": "2026-12-04T10:28:42Z", "event": "llm_call", "t": 4.168}
+{"agent": "scout-S1-2", "prompt_tokens": 3773, "completion_tokens": 23, "ts": "2026-12-04T10:28:42Z", "event": "llm_call", "t": 4.168}
+{"agent": "scout-S1-3", "tool": "compare", "args": {"a": "8e661ea7e939d8", "b": "83d3d67a747498"}, "ts": "2026-12-04T10:28:42Z", "event": "tool_call", "t": 4.168}
+{"agent": "scout-S1-2", "tool": "machine", "args": {"id": "83d3d67a747498"}, "ts": "2026-12-04T10:28:42Z", "event": "tool_call", "t": 4.168}
+{"agent": "scout-S1-1", "prompt_tokens": 3773, "completion_tokens": 37, "ts": "2026-12-04T10:28:42Z", "event": "llm_call", "t": 4.726}
+{"agent": "scout-S1-1", "tool": "compare", "args": {"a": "8e661ea7e939d8", "b": "83d3d67a747498"}, "ts": "2026-12-04T10:28:42Z", "event": "tool_call", "t": 4.726}
+{"agent": "scout-S1-3", "prompt_tokens": 3770, "completion_tokens": 29, "ts": "2026-12-04T10:28:43Z", "event": "llm_call", "t": 5.192}
+{"agent": "scout-S1-3", "tool": "logs", "args": {"id": "83d3d67a747498", "contains": "cache"}, "ts": "2026-12-04T10:28:43Z", "event": "tool_call", "t": 5.192}
+{"agent": "scout-S1-2", "prompt_tokens": 4249, "completion_tokens": 304, "ts": "2026-12-04T10:28:43Z", "event": "llm_call", "t": 5.443}
+{"agent": "scout-S1-1", "prompt_tokens": 3832, "completion_tokens": 23, "ts": "2026-12-04T10:28:43Z", "event": "llm_call", "t": 5.577}
+{"agent": "scout-S1-1", "tool": "machine", "args": {"id": "83d3d67a747498"}, "ts": "2026-12-04T10:28:43Z", "event": "tool_call", "t": 5.577}
+{"agent": "scout-S1-3", "prompt_tokens": 3820, "completion_tokens": 23, "ts": "2026-12-04T10:28:44Z", "event": "llm_call", "t": 6.738}
+{"agent": "scout-S1-3", "tool": "machine", "args": {"id": "83d3d67a747498"}, "ts": "2026-12-04T10:28:44Z", "event": "tool_call", "t": 6.738}
+{"agent": "scout-S1-1", "prompt_tokens": 4308, "completion_tokens": 322, "ts": "2026-12-04T10:28:45Z", "event": "llm_call", "t": 7.373}
+{"agent": "scout-S1-3", "prompt_tokens": 4296, "completion_tokens": 405, "ts": "2026-12-04T10:28:46Z", "event": "llm_call", "t": 8.474}
+{"agent": "lead", "prompt_tokens": 1699, "completion_tokens": 232, "ts": "2026-12-04T10:28:47Z", "event": "llm_call", "t": 9.781}
+{"diagnosis": "Release v18 of the web group set CACHE_TTL_S=0, disabling cache eviction, so the web process's request cache grows unbounded until it exceeds the 256 MB machine memory and is repeatedly OOM-killed, hitting the max restart count and failing health checks. The fix is to roll the web machines back to the last release before v18.", "plan": [["rollback_release", "S1", "v17", 0]], "escalate": null, "ts": "2026-12-04T10:28:47Z", "event": "decision", "t": 9.781}
+{"group": "web", "index": 0, "size": 1, "canary": true, "ts": "2026-12-04T10:28:48Z", "event": "wave", "t": 10.172}
+{"machine": "8e661ea7e939d8", "action": "rollback_release", "signature": "S1", "to_release": "v17", "executed": true, "verified": true, "undone": false, "reason": "verified: started; http passing (ok)", "seconds": 25.1, "ts": "2026-12-04T10:29:13Z", "event": "action_result", "t": 35.227}
+{"group": "web", "index": 1, "size": 1, "canary": false, "ts": "2026-12-04T10:29:13Z", "event": "wave", "t": 35.229}
+{"machine": "83d3d67a747498", "action": "rollback_release", "signature": "S1", "to_release": "v17", "executed": true, "verified": true, "undone": false, "reason": "verified: stopped on release v17 (standby)", "seconds": 23.4, "ts": "2026-12-04T10:29:36Z", "event": "action_result", "t": 58.634}
+{"status": "resolved_auto", "actions": 2, "sick_after": [], "ts": "2026-12-04T10:30:41Z", "event": "ticket_done", "t": 123.057}

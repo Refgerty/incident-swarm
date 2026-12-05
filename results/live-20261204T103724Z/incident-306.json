@@ -1,0 +1,20 @@
+{
+ "seed": 306,
+ "title": "bad_release/bad_upstream on web + wedged_process on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 26,
+ "verified": 26,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 53,
+ "tokens": 249337,
+ "seconds": 172.33748654199917,
+ "notes": [],
+ "rounds": 1
+}

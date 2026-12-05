@@ -1,0 +1,20 @@
+{
+ "seed": 311,
+ "title": "wedged_process on api + hung_process on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 4,
+ "verified": 4,
+ "undone": 0,
+ "agents": 11,
+ "llm_calls": 81,
+ "tokens": 379696,
+ "seconds": 344.98167208299856,
+ "notes": [],
+ "rounds": 2
+}

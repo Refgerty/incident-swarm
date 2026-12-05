@@ -1,0 +1,6 @@
+.venv/
+.runs/
+runs/
+__pycache__/
+*.pyc
+STOP

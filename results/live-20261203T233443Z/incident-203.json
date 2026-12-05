@@ -1,0 +1,19 @@
+{
+ "seed": 203,
+ "title": "bad_release/bad_upstream on api (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "no_action_needed",
+ "outcome_ok": false,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 0,
+ "verified": 0,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 45,
+ "tokens": 208263,
+ "seconds": 86.15744345799976,
+ "notes": []
+}

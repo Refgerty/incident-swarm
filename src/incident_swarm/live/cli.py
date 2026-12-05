@@ -1,0 +1,229 @@
+"""``python -m incident_swarm live ...``: the swarm on Fly machines, or on the in-memory Fly API.
+
+provision  create the lab's machines in the Fly app (web, api, partner, standby), record release v1
+status     the lab's machines by group: healthy, failing, stopped
+run        random incidents from seeds: inject, alert, the swarm's ticket, grade, reset (--hard: the hardest mix)
+reset      put the lab back to healthy, known-good settings
+teardown   stop the lab's machines (--destroy deletes them and forgets the lab)
+
+``run --sim`` runs the same code against SimFly instead: no network, any size. The lab state
+(machine ids, release history) lives in a JSON file, by default .runs/live/lab.json. The Fly token
+and the model's API key come from the environment or ~/.config/incident-swarm and are never printed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
+from pathlib import Path
+
+from ..audit import AuditLog
+from ..llm import DEEPSEEK_KEY_ENV, LLM, make_llm
+from .chaos import EVERYDAY, HARD, Odds, alert_text, inject, manifest
+from .flyapi import FlyAPI, FlyError, from_environment
+from .grade import Grade, grade, render_summary, render_ticket
+from .lab import LabState, is_healthy, load, provision, reset, save, teardown, wait_healthy
+from .simfly import SimFly
+from .swarm import LiveConfig, handle_live_ticket
+
+STATE = Path(".runs/live/lab.json")
+RUNS = Path("runs")
+EXIT_OK, EXIT_FAIL, EXIT_USAGE = 0, 1, 2
+MAX_REAL_MACHINES = 96  # the org holds 100 machines and other apps use some
+MAX_INCIDENTS = 200
+HEAL_TIMEOUT_S = 300.0
+SIM_CONFIG = LiveConfig(poll_s=0.05, stable_polls=2, verify_timeout_s=5.0, settle_s=1.0, soak_s=0.2)
+SIM_MANIFEST = {"timeout_s": 1.0, "propagate_s": 0.0, "poll_s": 0.0}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parser().parse_args(argv)
+    try:
+        return args.command(args)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    except (FlyError, FileNotFoundError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_FAIL
+
+
+def _provision(args: argparse.Namespace) -> int:
+    _check_sizes(args, real=True)
+    if args.state.exists():
+        raise ValueError(f"{args.state} exists: the lab is provisioned already (teardown --destroy first)")
+    api = from_environment()
+    lab, failures = provision(api, args.web, args.api, args.partner, args.standby, _regions(args))
+    save(lab, args.state)
+    for failure in failures:
+        print(f"not created: {failure}", file=sys.stderr)
+    sick = wait_healthy(api, lab, HEAL_TIMEOUT_S)
+    print(status_text(api, lab))
+    return EXIT_OK if not failures and not sick else EXIT_FAIL
+
+
+def _status(args: argparse.Namespace) -> int:
+    print(status_text(from_environment(), load(args.state)))
+    return EXIT_OK
+
+
+def status_text(api: FlyAPI, lab: LabState) -> str:
+    raw = {str(m.get("id")): m for m in api.list_machines()}
+    rows = []
+    for group in ("partner", "api", "web"):
+        mine = [m for m in lab.machines if m.group == group]
+        states = [raw.get(m.id) for m in mine]
+        healthy = sum(1 for r in states if r is not None and is_healthy(r))
+        stopped = sum(1 for r in states if r is not None and r.get("state") != "started")
+        rows.append(f"{group}: {len(mine)} machines, {healthy} healthy, {stopped} not started"
+                    + (f" ({sum(1 for m in mine if m.standby)} standby)" if group == "web" else ""))
+    missing = [m.name for m in lab.machines if m.id not in raw]
+    return "\n".join([f"app {lab.app}", *rows] + ([f"missing in Fly: {', '.join(missing)}"] if missing else []))
+
+
+def _run(args: argparse.Namespace) -> int:
+    if not 1 <= args.incidents <= MAX_INCIDENTS:
+        raise ValueError(f"--incidents must be 1..{MAX_INCIDENTS}")
+    factory = llm_factory(args.llm)
+    api, lab = _sim_lab(args) if args.sim else (from_environment(), load(args.state))
+    config, state = (SIM_CONFIG, None) if args.sim else (LiveConfig(), args.state)
+    out = RUNS / f"live-{'sim-' if args.sim else ''}{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+    out.mkdir(parents=True, exist_ok=True)
+    grades: list[Grade] = []
+    try:
+        for seed in range(args.seed, args.seed + args.incidents):
+            lab, result = run_one(api, lab, seed, factory, args.autonomy, config, out, args.sim, state,
+                                  HARD if args.hard else EVERYDAY)
+            grades.append(result)
+            print(f"incident {seed}: {result.title}: {result.status}, outcome {'ok' if result.outcome_ok else 'WRONG'}, "
+                  f"diagnosis {'ok' if result.diagnosis_ok else 'WRONG'}, {result.tokens:,} tokens, "
+                  f"{result.seconds:.0f} s", flush=True)
+        heal(api, lab, args.sim, state)
+    finally:  # the incidents handled so far are summed up even when the lab fails to heal
+        summary = render_summary(grades)
+        (out / "summary.md").write_text(summary, encoding="utf-8")
+        print(summary + f"\nreports: {out}")
+    return EXIT_OK if all(g.outcome_ok and not g.harmful for g in grades) else EXIT_FAIL
+
+
+def run_one(api: FlyAPI, lab: LabState, seed: int, factory: Callable[[str], LLM], autonomy: str,
+            config: LiveConfig, out: Path, sim: bool, state: Path | None = None,
+            odds: Odds = EVERYDAY) -> tuple[LabState, Grade]:
+    """Heal, inject the incident of ``seed``, let the swarm handle the alert, grade, write reports.
+    With ``state`` the lab is saved after the heal and after the injection: the releases both
+    record are the history the next reset builds on."""
+    lab = heal(api, lab, sim, state)
+    incident = inject(api, lab, seed, odds)
+    lab = incident.lab
+    if state is not None:
+        save(lab, state)
+    missing = manifest(api, incident, **(SIM_MANIFEST if sim else {}))
+    report = handle_live_ticket(api, lab, alert_text(api, lab), factory, autonomy, config,
+                                AuditLog(out / f"incident-{seed:03d}.audit.jsonl"))
+    result = grade(incident, report)
+    if missing:
+        result = replace(result, notes=(*result.notes, f"fault never showed on {len(missing)} machine(s)"))
+    (out / f"incident-{seed:03d}.md").write_text(render_ticket(incident, report, result), encoding="utf-8")
+    (out / f"incident-{seed:03d}.json").write_text(json.dumps(asdict(result), indent=1), encoding="utf-8")
+    return lab, result
+
+
+def heal(api: FlyAPI, lab: LabState, sim: bool = False, state: Path | None = None) -> LabState:
+    """Reset the lab and wait until it is healthy. With ``state`` every release the reset records
+    is saved at once, so a failure later in the heal cannot lose the release history."""
+    lab = reset(api, lab, (lambda new: save(new, state)) if state is not None else (lambda new: None))
+    sick = wait_healthy(api, lab, 1.0 if sim else HEAL_TIMEOUT_S)
+    if sick:
+        raise FlyError(f"the lab did not heal; still failing: {', '.join(sick)}")
+    return lab
+
+
+def llm_factory(spec: str) -> Callable[[str], LLM]:
+    if not spec:
+        raise ValueError("pass --llm: deepseek, deepseek:<model> or ollama:<model>")
+    if spec == "scripted":
+        raise ValueError("the scripted model speaks the offline platform's protocol; use a real model here")
+    make_llm(spec)
+    if spec.startswith("deepseek") and not os.environ.get(DEEPSEEK_KEY_ENV):
+        raise ValueError(f"{DEEPSEEK_KEY_ENV} is not set")
+    return lambda agent_id: make_llm(spec)
+
+
+def _sim_lab(args: argparse.Namespace) -> tuple[SimFly, LabState]:
+    _check_sizes(args, real=False)
+    sim = SimFly(seed=args.seed)
+    lab, failures = provision(sim, args.web, args.api, args.partner, args.standby, _regions(args))
+    if failures:
+        raise FlyError("; ".join(failures))
+    return sim, lab
+
+
+def _reset(args: argparse.Namespace) -> int:
+    api = from_environment()
+    lab = heal(api, load(args.state), state=args.state)
+    print(status_text(api, lab))
+    return EXIT_OK
+
+
+def _teardown(args: argparse.Namespace) -> int:
+    lab = load(args.state)
+    failures = teardown(from_environment(), lab, destroy=args.destroy)
+    for failure in failures:
+        print(f"failed: {failure}", file=sys.stderr)
+    if args.destroy and not failures:
+        args.state.unlink()
+    print(f"{'destroyed' if args.destroy else 'stopped'} {len(lab.machines) - len(failures)} of {len(lab.machines)} machines")
+    return EXIT_OK if not failures else EXIT_FAIL
+
+
+def _check_sizes(args: argparse.Namespace, real: bool) -> None:
+    if min(args.web, args.api, args.partner) < 1 or args.standby < 0:
+        raise ValueError("--web, --api and --partner need at least 1 machine; --standby at least 0")
+    total = args.web + args.api + args.partner + args.standby
+    if real and total > MAX_REAL_MACHINES:
+        raise ValueError(f"{total} machines: the org holds at most {MAX_REAL_MACHINES} more; use run --sim for more")
+
+
+def _regions(args: argparse.Namespace) -> list[str]:
+    regions = [r.strip() for r in args.regions.split(",") if r.strip()]
+    if not regions:
+        raise ValueError("--regions needs at least one region")
+    return regions
+
+
+def _sizes(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--web", type=int, default=1)
+    parser.add_argument("--api", type=int, default=1)
+    parser.add_argument("--partner", type=int, default=1)
+    parser.add_argument("--standby", type=int, default=0)
+    parser.add_argument("--regions", default="iad", help="comma-separated Fly regions, e.g. iad,ewr")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="incident_swarm live", description="the swarm on Fly machines")
+    parser.add_argument("--state", type=Path, default=STATE, help="the lab's JSON state file")
+    commands = parser.add_subparsers(dest="name", required=True)
+    provision_cmd = commands.add_parser("provision", help="create the lab's machines")
+    _sizes(provision_cmd)
+    provision_cmd.set_defaults(command=_provision)
+    commands.add_parser("status", help="the lab's machines by group").set_defaults(command=_status)
+    run = commands.add_parser("run", help="random incidents, handled and graded")
+    run.add_argument("--incidents", type=int, default=1)
+    run.add_argument("--seed", type=int, default=1)
+    run.add_argument("--llm", default="")
+    run.add_argument("--autonomy", choices=("first", "earned"), default="first")
+    run.add_argument("--sim", action="store_true", help="use the in-memory Fly API (sizes from --web etc.)")
+    run.add_argument("--hard", action="store_true",
+                     help="every incident as hard as the injector can make it: two faults, a red herring, chained releases")
+    _sizes(run)
+    run.set_defaults(command=_run)
+    commands.add_parser("reset", help="heal the lab").set_defaults(command=_reset)
+    teardown_cmd = commands.add_parser("teardown", help="stop the lab's machines")
+    teardown_cmd.add_argument("--destroy", action="store_true", help="delete the machines and the state file")
+    teardown_cmd.set_defaults(command=_teardown)
+    return parser

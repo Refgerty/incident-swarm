@@ -1,0 +1,20 @@
+{
+ "seed": 4,
+ "title": "bad_release/leak on web",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 918,
+ "verified": 918,
+ "undone": 0,
+ "agents": 4,
+ "llm_calls": 25,
+ "tokens": 91067,
+ "seconds": 14.174785208000685,
+ "notes": [],
+ "rounds": 1
+}

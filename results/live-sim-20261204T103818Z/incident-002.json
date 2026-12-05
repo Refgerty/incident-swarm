@@ -1,0 +1,20 @@
+{
+ "seed": 2,
+ "title": "partner_down on partner",
+ "expected": "escalate",
+ "status": "escalated",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 0,
+ "verified": 0,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 42,
+ "tokens": 106374,
+ "seconds": 13.29835112499859,
+ "notes": [],
+ "rounds": 1
+}

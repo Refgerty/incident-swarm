@@ -1,0 +1,20 @@
+{
+ "seed": 309,
+ "title": "bad_release/leak on web + bad_release/bad_upstream on api (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 80,
+ "verified": 80,
+ "undone": 0,
+ "agents": 9,
+ "llm_calls": 55,
+ "tokens": 254615,
+ "seconds": 232.65093729100045,
+ "notes": [],
+ "rounds": 1
+}

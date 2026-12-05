@@ -1,0 +1,20 @@
+{
+ "seed": 105,
+ "title": "stopped_by_mistake on api + bad_release/oom on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 305,
+ "verified": 305,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 54,
+ "tokens": 216419,
+ "seconds": 21.890642458998627,
+ "notes": [],
+ "rounds": 1
+}

@@ -1,0 +1,20 @@
+{
+ "seed": 305,
+ "title": "bad_release/leak on api + hung_process on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 6,
+ "verified": 6,
+ "undone": 0,
+ "agents": 11,
+ "llm_calls": 62,
+ "tokens": 300023,
+ "seconds": 370.76765870799863,
+ "notes": [],
+ "rounds": 2
+}

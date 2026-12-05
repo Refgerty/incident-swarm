@@ -1,0 +1,20 @@
+{
+ "seed": 307,
+ "title": "hung_process on api + stopped_by_mistake on api (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 6,
+ "verified": 6,
+ "undone": 0,
+ "agents": 9,
+ "llm_calls": 64,
+ "tokens": 317704,
+ "seconds": 155.46260129199982,
+ "notes": [],
+ "rounds": 1
+}

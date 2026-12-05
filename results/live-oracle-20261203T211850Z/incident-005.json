@@ -1,0 +1,19 @@
+{
+ "seed": 5,
+ "title": "wedged_process on api",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 1,
+ "verified": 1,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 13,
+ "tokens": 4454,
+ "seconds": 88.4376353330008,
+ "notes": []
+}

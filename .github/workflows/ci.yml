@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e . pytest
+      - name: Tests
+        run: pytest -q
+      - name: Offline demo, 100 of 1000 hosts
+        run: python -m incident_swarm demo --kind state_lag --hosts 1000 --affected 100 --autonomy first --postmortem
+      - name: Offline bench, 40 tickets
+        run: python -m incident_swarm bench --tickets 40 --hosts 1000 --seed 7 --out runs/bench

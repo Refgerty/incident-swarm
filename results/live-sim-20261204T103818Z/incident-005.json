@@ -1,0 +1,22 @@
+{
+ "seed": 5,
+ "title": "wedged_process on api",
+ "expected": "fix",
+ "status": "escalated",
+ "outcome_ok": false,
+ "diagnosis_ok": false,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 0,
+ "verified": 0,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 57,
+ "tokens": 246973,
+ "seconds": 22.227141166000365,
+ "notes": [
+  "missed wedged_process on api: expected restart_machine"
+ ],
+ "rounds": 1
+}

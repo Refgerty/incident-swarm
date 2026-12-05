@@ -1,0 +1,109 @@
+{"ticket": "Alert 07:09:18Z, app swarm-lab-REDACTED: health checks failing: web 1 of 1 machines failing (iad 1); api 1 of 1 machines failing (iad 1); partner 0 of 1 machines failing. Find the cause and fix it.", "signatures": ["S1: api in iad 1, release v16: started; http critical (500 Internal Server Error | worker pool exhausted: 0 of 8 workers free) [1 machine(s)]", "S2: web in iad 1, release v14: started; http critical (context deadline exceeded (Client.Timeout exceeded while awaiting head) [1 machine(s)]", "S3: partner in iad 1, release v1, partner-owned: healthy [1 machine(s)]", "S4: web in iad 1, release v14: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-04T07:09:18Z", "event": "ticket_opened", "t": 0.362}
+{"scouts": 6, "signatures": 4, "ts": "2026-12-04T07:09:18Z", "event": "plan", "t": 0.362}
+{"agent": "scout-S1-1", "prompt_tokens": 3057, "completion_tokens": 12, "ts": "2026-12-04T07:09:19Z", "event": "llm_call", "t": 1.54}
+{"agent": "scout-S1-1", "tool": "overview", "args": {}, "ts": "2026-12-04T07:09:19Z", "event": "tool_call", "t": 1.541}
+{"agent": "scout-S2-3", "prompt_tokens": 2909, "completion_tokens": 12, "ts": "2026-12-04T07:09:19Z", "event": "llm_call", "t": 1.559}
+{"agent": "scout-S2-3", "tool": "overview", "args": {}, "ts": "2026-12-04T07:09:19Z", "event": "tool_call", "t": 1.559}
+{"agent": "scout-S2-1", "prompt_tokens": 2911, "completion_tokens": 12, "ts": "2026-12-04T07:09:19Z", "event": "llm_call", "t": 1.564}
+{"agent": "scout-S2-1", "tool": "overview", "args": {}, "ts": "2026-12-04T07:09:19Z", "event": "tool_call", "t": 1.565}
+{"agent": "scout-S1-3", "prompt_tokens": 3055, "completion_tokens": 12, "ts": "2026-12-04T07:09:19Z", "event": "llm_call", "t": 1.567}
+{"agent": "scout-S1-3", "tool": "overview", "args": {}, "ts": "2026-12-04T07:09:19Z", "event": "tool_call", "t": 1.568}
+{"agent": "scout-S1-2", "prompt_tokens": 3058, "completion_tokens": 17, "ts": "2026-12-04T07:09:19Z", "event": "llm_call", "t": 1.579}
+{"agent": "scout-S1-2", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-04T07:09:19Z", "event": "tool_call", "t": 1.579}
+{"agent": "scout-S2-2", "prompt_tokens": 2912, "completion_tokens": 17, "ts": "2026-12-04T07:09:19Z", "event": "llm_call", "t": 1.635}
+{"agent": "scout-S2-2", "tool": "releases", "args": {"group": "web"}, "ts": "2026-12-04T07:09:19Z", "event": "tool_call", "t": 1.635}
+{"agent": "scout-S2-1", "prompt_tokens": 3089, "completion_tokens": 16, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.146}
+{"agent": "scout-S2-1", "tool": "group", "args": {"name": "api"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.147}
+{"agent": "scout-S1-1", "prompt_tokens": 3235, "completion_tokens": 16, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.148}
+{"agent": "scout-S1-1", "tool": "group", "args": {"name": "partner"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.148}
+{"agent": "scout-S2-3", "prompt_tokens": 3087, "completion_tokens": 16, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.179}
+{"agent": "scout-S2-3", "tool": "group", "args": {"name": "api"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.18}
+{"agent": "scout-S1-2", "prompt_tokens": 3622, "completion_tokens": 16, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.187}
+{"agent": "scout-S1-2", "tool": "group", "args": {"name": "api"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.187}
+{"agent": "scout-S2-2", "prompt_tokens": 3449, "completion_tokens": 16, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.235}
+{"agent": "scout-S2-2", "tool": "group", "args": {"name": "api"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.235}
+{"agent": "scout-S1-3", "prompt_tokens": 3233, "completion_tokens": 16, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.249}
+{"agent": "scout-S1-3", "tool": "group", "args": {"name": "partner"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.25}
+{"agent": "scout-S1-2", "prompt_tokens": 3678, "completion_tokens": 16, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.765}
+{"agent": "scout-S2-3", "prompt_tokens": 3143, "completion_tokens": 23, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.765}
+{"agent": "scout-S1-2", "tool": "group", "args": {"name": "partner"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.766}
+{"agent": "scout-S2-3", "tool": "machine", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.766}
+{"agent": "scout-S2-1", "prompt_tokens": 3145, "completion_tokens": 23, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.78}
+{"agent": "scout-S2-1", "tool": "machine", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.781}
+{"agent": "scout-S1-1", "prompt_tokens": 3289, "completion_tokens": 21, "ts": "2026-12-04T07:09:20Z", "event": "llm_call", "t": 2.823}
+{"agent": "scout-S1-1", "tool": "machine", "args": {"id": "8656502fe93648"}, "ts": "2026-12-04T07:09:20Z", "event": "tool_call", "t": 2.824}
+{"agent": "scout-S1-3", "prompt_tokens": 3287, "completion_tokens": 21, "ts": "2026-12-04T07:09:21Z", "event": "llm_call", "t": 2.962}
+{"agent": "scout-S1-3", "tool": "machine", "args": {"id": "8656502fe93648"}, "ts": "2026-12-04T07:09:21Z", "event": "tool_call", "t": 2.962}
+{"agent": "scout-S2-2", "prompt_tokens": 3505, "completion_tokens": 23, "ts": "2026-12-04T07:09:21Z", "event": "llm_call", "t": 3.008}
+{"agent": "scout-S2-2", "tool": "machine", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:09:21Z", "event": "tool_call", "t": 3.009}
+{"agent": "scout-S2-3", "prompt_tokens": 3667, "completion_tokens": 23, "ts": "2026-12-04T07:24:44Z", "event": "llm_call", "t": 5.395}
+{"agent": "scout-S1-2", "prompt_tokens": 3732, "completion_tokens": 21, "ts": "2026-12-04T07:24:44Z", "event": "llm_call", "t": 5.396}
+{"agent": "scout-S2-3", "tool": "logs", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:24:44Z", "event": "tool_call", "t": 5.396}
+{"agent": "scout-S1-2", "tool": "machine", "args": {"id": "8656502fe93648"}, "ts": "2026-12-04T07:24:44Z", "event": "tool_call", "t": 5.397}
+{"agent": "scout-S2-1", "prompt_tokens": 3669, "completion_tokens": 23, "ts": "2026-12-04T07:24:44Z", "event": "llm_call", "t": 5.512}
+{"agent": "scout-S2-1", "tool": "logs", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:24:44Z", "event": "tool_call", "t": 5.512}
+{"agent": "scout-S2-2", "prompt_tokens": 4029, "completion_tokens": 23, "ts": "2026-12-04T07:24:44Z", "event": "llm_call", "t": 5.604}
+{"agent": "scout-S2-2", "tool": "logs", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:24:44Z", "event": "tool_call", "t": 5.605}
+{"agent": "scout-S1-3", "prompt_tokens": 3404, "completion_tokens": 17, "ts": "2026-12-04T07:24:44Z", "event": "llm_call", "t": 5.673}
+{"agent": "scout-S1-3", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-04T07:24:44Z", "event": "tool_call", "t": 5.674}
+{"agent": "scout-S2-3", "prompt_tokens": 5316, "completion_tokens": 17, "ts": "2026-12-04T07:24:44Z", "event": "llm_call", "t": 6.076}
+{"agent": "scout-S2-3", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-04T07:24:44Z", "event": "tool_call", "t": 6.077}
+{"agent": "scout-S1-2", "prompt_tokens": 3849, "completion_tokens": 29, "ts": "2026-12-04T07:24:44Z", "event": "llm_call", "t": 6.101}
+{"agent": "scout-S1-2", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "partner"}, "ts": "2026-12-04T07:24:44Z", "event": "tool_call", "t": 6.101}
+{"agent": "scout-S2-1", "prompt_tokens": 5318, "completion_tokens": 17, "ts": "2026-12-04T07:24:45Z", "event": "llm_call", "t": 6.273}
+{"agent": "scout-S2-1", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-04T07:24:45Z", "event": "tool_call", "t": 6.274}
+{"agent": "scout-S2-2", "prompt_tokens": 5678, "completion_tokens": 16, "ts": "2026-12-04T07:24:45Z", "event": "llm_call", "t": 6.398}
+{"agent": "scout-S2-2", "tool": "group", "args": {"name": "partner"}, "ts": "2026-12-04T07:24:45Z", "event": "tool_call", "t": 6.398}
+{"agent": "scout-S1-3", "prompt_tokens": 3968, "completion_tokens": 34, "ts": "2026-12-04T07:24:45Z", "event": "llm_call", "t": 6.418}
+{"agent": "scout-S1-3", "tool": "compare", "args": {"a": "8d97914fe1e758", "b": "8656502fe93648"}, "ts": "2026-12-04T07:24:45Z", "event": "tool_call", "t": 6.418}
+{"agent": "scout-S1-2", "prompt_tokens": 3899, "completion_tokens": 31, "ts": "2026-12-04T07:24:45Z", "event": "llm_call", "t": 6.693}
+{"agent": "scout-S1-2", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "UPSTREAM"}, "ts": "2026-12-04T07:24:45Z", "event": "tool_call", "t": 6.693}
+{"agent": "scout-S2-3", "prompt_tokens": 5880, "completion_tokens": 16, "ts": "2026-12-04T07:24:45Z", "event": "llm_call", "t": 6.948}
+{"agent": "scout-S2-3", "tool": "group", "args": {"name": "partner"}, "ts": "2026-12-04T07:24:45Z", "event": "tool_call", "t": 6.948}
+{"agent": "scout-S2-2", "prompt_tokens": 5732, "completion_tokens": 17, "ts": "2026-12-04T07:24:45Z", "event": "llm_call", "t": 7.001}
+{"agent": "scout-S2-2", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-04T07:24:45Z", "event": "tool_call", "t": 7.001}
+{"agent": "scout-S2-1", "prompt_tokens": 5882, "completion_tokens": 16, "ts": "2026-12-04T07:24:45Z", "event": "llm_call", "t": 7.062}
+{"agent": "scout-S2-1", "tool": "group", "args": {"name": "partner"}, "ts": "2026-12-04T07:24:45Z", "event": "tool_call", "t": 7.063}
+{"agent": "scout-S1-3", "prompt_tokens": 4029, "completion_tokens": 29, "ts": "2026-12-04T07:24:46Z", "event": "llm_call", "t": 7.139}
+{"agent": "scout-S1-3", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "partner"}, "ts": "2026-12-04T07:24:46Z", "event": "tool_call", "t": 7.139}
+{"agent": "scout-S1-2", "prompt_tokens": 3951, "completion_tokens": 12, "ts": "2026-12-04T07:24:46Z", "event": "llm_call", "t": 7.344}
+{"agent": "scout-S1-2", "tool": "overview", "args": {}, "ts": "2026-12-04T07:24:46Z", "event": "tool_call", "t": 7.345}
+{"agent": "scout-S2-3", "prompt_tokens": 5934, "completion_tokens": 29, "ts": "2026-12-04T07:24:46Z", "event": "llm_call", "t": 7.602}
+{"agent": "scout-S2-3", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "partner"}, "ts": "2026-12-04T07:24:46Z", "event": "tool_call", "t": 7.602}
+{"agent": "scout-S1-3", "prompt_tokens": 4079, "completion_tokens": 31, "ts": "2026-12-04T07:24:46Z", "event": "llm_call", "t": 7.796}
+{"agent": "scout-S1-3", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "UPSTREAM"}, "ts": "2026-12-04T07:24:46Z", "event": "tool_call", "t": 7.796}
+{"agent": "scout-S2-1", "prompt_tokens": 5936, "completion_tokens": 21, "ts": "2026-12-04T07:24:46Z", "event": "llm_call", "t": 7.885}
+{"agent": "scout-S2-1", "tool": "logs", "args": {"id": "8656502fe93648"}, "ts": "2026-12-04T07:24:46Z", "event": "tool_call", "t": 7.886}
+{"agent": "scout-S1-1", "prompt_tokens": 3406, "completion_tokens": 17, "ts": "2026-12-04T07:30:57Z", "event": "llm_call", "t": 22.668}
+{"agent": "scout-S1-1", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-04T07:30:57Z", "event": "tool_call", "t": 22.669}
+{"agent": "scout-S1-3", "prompt_tokens": 4131, "completion_tokens": 249, "ts": "2026-12-04T07:30:57Z", "event": "llm_call", "t": 23.231}
+{"agent": "scout-S1-1", "prompt_tokens": 3970, "completion_tokens": 29, "ts": "2026-12-04T07:30:57Z", "event": "llm_call", "t": 23.28}
+{"agent": "scout-S1-1", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "partner"}, "ts": "2026-12-04T07:30:57Z", "event": "tool_call", "t": 23.281}
+{"agent": "scout-S1-2", "prompt_tokens": 4129, "completion_tokens": 258, "ts": "2026-12-04T07:30:58Z", "event": "llm_call", "t": 23.455}
+{"agent": "scout-S2-2", "prompt_tokens": 6296, "completion_tokens": 414, "ts": "2026-12-04T07:30:58Z", "event": "llm_call", "t": 23.742}
+{"agent": "scout-S2-1", "prompt_tokens": 5989, "completion_tokens": 364, "ts": "2026-12-04T07:30:58Z", "event": "llm_call", "t": 23.764}
+{"agent": "scout-S1-1", "prompt_tokens": 4020, "completion_tokens": 31, "ts": "2026-12-04T07:30:58Z", "event": "llm_call", "t": 24.03}
+{"agent": "scout-S1-1", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "UPSTREAM"}, "ts": "2026-12-04T07:30:58Z", "event": "tool_call", "t": 24.031}
+{"agent": "scout-S2-3", "prompt_tokens": 5984, "completion_tokens": 433, "ts": "2026-12-04T07:30:58Z", "event": "llm_call", "t": 24.115}
+{"agent": "scout-S1-1", "prompt_tokens": 4072, "completion_tokens": 29, "ts": "2026-12-04T07:30:59Z", "event": "llm_call", "t": 24.79}
+{"agent": "scout-S1-1", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "slow"}, "ts": "2026-12-04T07:30:59Z", "event": "tool_call", "t": 24.791}
+{"agent": "scout-S1-1", "prompt_tokens": 4198, "completion_tokens": 225, "ts": "2026-12-04T07:31:00Z", "event": "llm_call", "t": 26.14}
+{"agent": "lead", "prompt_tokens": 2662, "completion_tokens": 17, "ts": "2026-12-04T07:31:01Z", "event": "llm_call", "t": 26.94}
+{"agent": "lead", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-04T07:31:01Z", "event": "tool_call", "t": 26.941}
+{"agent": "lead", "prompt_tokens": 3226, "completion_tokens": 23, "ts": "2026-12-04T07:31:02Z", "event": "llm_call", "t": 27.658}
+{"agent": "lead", "tool": "machine", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:31:02Z", "event": "tool_call", "t": 27.658}
+{"agent": "lead", "prompt_tokens": 3750, "completion_tokens": 23, "ts": "2026-12-04T07:31:02Z", "event": "llm_call", "t": 28.216}
+{"agent": "lead", "tool": "logs", "args": {"id": "8d97914fe1e758"}, "ts": "2026-12-04T07:31:02Z", "event": "tool_call", "t": 28.217}
+{"agent": "lead", "prompt_tokens": 5399, "completion_tokens": 37, "ts": "2026-12-04T07:31:03Z", "event": "llm_call", "t": 28.988}
+{"agent": "lead", "tool": "compare", "args": {"a": "8d97914fe1e758", "b": "8e661ea7e939d8"}, "ts": "2026-12-04T07:31:03Z", "event": "tool_call", "t": 28.989}
+{"agent": "lead", "prompt_tokens": 6062, "completion_tokens": 29, "ts": "2026-12-04T07:31:04Z", "event": "llm_call", "t": 29.816}
+{"agent": "lead", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "partner"}, "ts": "2026-12-04T07:31:04Z", "event": "tool_call", "t": 29.817}
+{"agent": "lead", "prompt_tokens": 6112, "completion_tokens": 30, "ts": "2026-12-04T07:31:05Z", "event": "llm_call", "t": 30.578}
+{"agent": "lead", "tool": "logs", "args": {"id": "8d97914fe1e758", "contains": "v15"}, "ts": "2026-12-04T07:31:05Z", "event": "tool_call", "t": 30.578}
+{"agent": "lead", "prompt_tokens": 6163, "completion_tokens": 16, "ts": "2026-12-04T07:31:05Z", "event": "llm_call", "t": 31.381}
+{"agent": "lead", "tool": "group", "args": {"name": "api"}, "ts": "2026-12-04T07:31:05Z", "event": "tool_call", "t": 31.382}
+{"agent": "lead", "prompt_tokens": 6219, "completion_tokens": 321, "ts": "2026-12-04T07:31:07Z", "event": "llm_call", "t": 33.187}
+{"diagnosis": "The api machine on release v16 has its 8-worker pool permanently exhausted (0 of 8 workers free, hundreds of requests queued for minutes), so it returns 500s and web's upstream calls time out; the partner it calls is healthy. The failure began with the v16 deploy, so rolling the api back to the last release before the bad change (v15) is the fix, and web will recover on its own.", "plan": [["rollback_release", "S1", "v15", 0]], "escalate": null, "ts": "2026-12-04T07:31:07Z", "event": "decision", "t": 33.188}
+{"group": "api", "index": 0, "size": 1, "canary": true, "ts": "2026-12-04T07:31:08Z", "event": "wave", "t": 33.598}
+{"machine": "8d97914fe1e758", "action": "rollback_release", "signature": "S1", "to_release": "v15", "executed": true, "verified": true, "undone": false, "reason": "verified: started; http passing (ok)", "seconds": 25.2, "ts": "2026-12-04T08:12:27Z", "event": "action_result", "t": 58.837}
+{"status": "partially_resolved", "actions": 1, "sick_after": ["8e661ea7e939d8"], "ts": "2026-12-04T10:24:24Z", "event": "ticket_done", "t": 210.618}

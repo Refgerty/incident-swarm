@@ -1,0 +1,20 @@
+{
+ "seed": 108,
+ "title": "bad_release/missing_setting on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 918,
+ "verified": 918,
+ "undone": 0,
+ "agents": 4,
+ "llm_calls": 15,
+ "tokens": 54791,
+ "seconds": 9.42203633399913,
+ "notes": [],
+ "rounds": 1
+}

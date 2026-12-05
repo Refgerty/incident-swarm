@@ -1,0 +1,22 @@
+{
+ "seed": 305,
+ "title": "bad_release/leak on api + hung_process on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "partially_resolved",
+ "outcome_ok": false,
+ "diagnosis_ok": false,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 4,
+ "verified": 4,
+ "undone": 0,
+ "agents": 11,
+ "llm_calls": 71,
+ "tokens": 304719,
+ "seconds": 397.35264966700015,
+ "notes": [
+  "missed hung_process on web: expected restart_machine"
+ ],
+ "rounds": 2
+}

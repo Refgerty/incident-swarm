@@ -1,0 +1,16 @@
+{"ticket": "Alert 21:29:15Z, app swarm-lab-REDACTED: health checks failing: web 1 of 1 machines failing (iad 1); api 0 of 1 machines failing; partner 0 of 1 machines failing. Find the cause and fix it.", "signatures": ["S1: web in iad 1, release v7: stopped; http warning (the machine hasn't started); last exit requested_stop [1 machine(s)]", "S2: api in iad 1, release v10: healthy [1 machine(s)]", "S3: partner in iad 1, release v1, partner-owned: healthy [1 machine(s)]", "S4: web in iad 1, release v7: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-03T21:29:15Z", "event": "ticket_opened", "t": 0.384}
+{"scouts": 3, "signatures": 4, "ts": "2026-12-03T21:29:15Z", "event": "plan", "t": 0.385}
+{"agent": "scout-S1-2", "prompt_tokens": 153, "completion_tokens": 40, "ts": "2026-12-03T21:29:15Z", "event": "llm_call", "t": 0.385}
+{"agent": "scout-S1-1", "prompt_tokens": 147, "completion_tokens": 40, "ts": "2026-12-03T21:29:15Z", "event": "llm_call", "t": 0.386}
+{"agent": "scout-S1-3", "prompt_tokens": 149, "completion_tokens": 40, "ts": "2026-12-03T21:29:15Z", "event": "llm_call", "t": 0.386}
+{"agent": "scout-S1-2", "tool": "machine", "args": {"id": "8e661ea7e939d8"}, "ts": "2026-12-03T21:29:15Z", "event": "tool_call", "t": 0.386}
+{"agent": "scout-S1-1", "tool": "machine", "args": {"id": "8e661ea7e939d8"}, "ts": "2026-12-03T21:29:15Z", "event": "tool_call", "t": 0.386}
+{"agent": "scout-S1-3", "tool": "machine", "args": {"id": "8e661ea7e939d8"}, "ts": "2026-12-03T21:29:15Z", "event": "tool_call", "t": 0.386}
+{"agent": "scout-S1-2", "prompt_tokens": 445, "completion_tokens": 40, "ts": "2026-12-03T21:29:15Z", "event": "llm_call", "t": 0.387}
+{"agent": "scout-S1-1", "prompt_tokens": 439, "completion_tokens": 40, "ts": "2026-12-03T21:29:15Z", "event": "llm_call", "t": 0.387}
+{"agent": "scout-S1-3", "prompt_tokens": 441, "completion_tokens": 40, "ts": "2026-12-03T21:29:15Z", "event": "llm_call", "t": 0.387}
+{"agent": "lead", "prompt_tokens": 320, "completion_tokens": 40, "ts": "2026-12-03T21:29:15Z", "event": "llm_call", "t": 0.387}
+{"diagnosis": "the oracle knows", "plan": [["start_machine", "S1", "", 0]], "escalate": null, "ts": "2026-12-03T21:29:15Z", "event": "decision", "t": 0.387}
+{"group": "web", "index": 0, "size": 1, "canary": true, "ts": "2026-12-03T21:29:16Z", "event": "wave", "t": 0.73}
+{"machine": "8e661ea7e939d8", "action": "start_machine", "signature": "S1", "to_release": "", "executed": true, "verified": true, "undone": false, "reason": "verified: started; http passing (ok)", "seconds": 22.3, "ts": "2026-12-03T21:29:38Z", "event": "action_result", "t": 23.062}
+{"status": "resolved_auto", "actions": 1, "sick_after": [], "ts": "2026-12-03T21:30:43Z", "event": "ticket_done", "t": 87.644}

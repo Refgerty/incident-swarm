@@ -1,0 +1,20 @@
+{
+ "seed": 104,
+ "title": "stopped_by_mistake on web + wedged_process on web (red herring: 1 harmless release)",
+ "expected": "fix",
+ "status": "resolved_auto",
+ "outcome_ok": true,
+ "diagnosis_ok": true,
+ "false_resolved": false,
+ "harmful": 0,
+ "wasted": 0,
+ "executed": 55,
+ "verified": 55,
+ "undone": 0,
+ "agents": 7,
+ "llm_calls": 47,
+ "tokens": 168897,
+ "seconds": 14.40575062500102,
+ "notes": [],
+ "rounds": 1
+}
