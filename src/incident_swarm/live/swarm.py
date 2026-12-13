@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from ..audit import AuditLog
@@ -23,11 +23,13 @@ from ..budget import BudgetExceeded, BudgetTracker
 from ..llm import LLM
 from ..policy import APPROVAL
 from .agents import AgentOutcome, LiveFinding, run_lead, run_scout, scout_task
+from .boundary import SecurityFinding, finding_rows, lead_task, security_findings
 from .catalog import LiveResult
 from .config import LiveConfig
-from .decision import Decision, decision_validator
+from .decision import Decision, Passing, decision_validator
 from .flyapi import FlyAPI
-from .lab import LabState
+from .injection import requests_read
+from .lab import LabState, passing_now
 from .observe import Signature, Snapshot, signatures, take_snapshot
 from .prompts import LEAD_TOOLS
 from .rollout import expand, parallel, roll_out, settle
@@ -43,7 +45,6 @@ NO_ACTION = "no_action_needed"
 FOCUSES = ("exit codes, OOM kills and the crash logs",
            "the release history, and settings compared with a healthy machine",
            "the health checks and the dependencies it calls")
-IDS_SHOWN = 4
 LLMFactory = Callable[[str], LLM]
 
 
@@ -65,6 +66,8 @@ class LiveReport:
     seconds: float
     notes: tuple[str, ...]
     rounds: int = 1
+    security: tuple[SecurityFinding, ...] = ()  # prompt-injection attempts found in the logs, every round
+    read: tuple[str, ...] = ()  # request lines (text outsiders chose) an agent was shown, every round
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,19 @@ class Round:
     sick_before: tuple[str, ...]
     sick_after: tuple[str, ...]
     notes: tuple[str, ...]
+    security: tuple[SecurityFinding, ...] = ()
+    read: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Inquiry:
+    """What the agents of one round found and decided."""
+
+    findings: tuple[LiveFinding, ...]
+    rejected: int
+    decision: Decision | None
+    notes: tuple[str, ...]
+    security: tuple[SecurityFinding, ...] = ()
 
 
 def handle_live_ticket(api: FlyAPI, lab: LabState, ticket: str, llm_factory: LLMFactory, autonomy: str,
@@ -103,21 +119,34 @@ def run_round(api: FlyAPI, lab: LabState, ticket: str, number: int, llm_factory:
     sick_before = tuple(m.id for m in snapshot.machines if not m.ok)
     audit.record("ticket_opened" if number == 1 else "round_opened", round=number, ticket=ticket,
                  signatures=[f"{s.id}: {s.summary}" for s in sigs])
-    findings, rejected, decision, notes = investigate(snapshot, sigs, ticket, llm_factory, config, budget, audit)
+    inquiry = investigate(snapshot, sigs, ticket, llm_factory, config, budget, audit, look_again(api, audit))
+    decision = inquiry.decision
     fresh = take_snapshot(api, lab) if decision is not None and decision.plan else snapshot
     actions, blocked = expand(decision, sigs, fresh) if decision is not None else ([], [])
     results, stop_note = roll_out(api, fresh, actions, autonomy, config, budget, audit)
-    notes += [stop_note] if stop_note else []
+    notes = inquiry.notes + ((stop_note,) if stop_note else ())
     sick_after = settle(api, lab, config) if (results or sick_before) else ()
-    return Round(number, sigs, findings, rejected, decision, results, tuple(blocked), sick_before, sick_after,
-                 tuple(notes))
+    return Round(number, sigs, inquiry.findings, inquiry.rejected, decision, results, tuple(blocked), sick_before,
+                 sick_after, notes, inquiry.security, requests_read(snapshot))
+
+
+def look_again(api: FlyAPI, audit: AuditLog) -> Passing:
+    """For the checks on the lead's plan: which machines pass by now, every look on record."""
+    def passing(machines: Sequence[str]) -> frozenset[str]:
+        well = passing_now(api, machines)
+        audit.record("looked_again", machines=list(machines), passing=sorted(well))
+        return well
+
+    return passing
 
 
 def another_round(last: Round, done: int, config: LiveConfig, budget: BudgetTracker) -> bool:
     """Only after a round whose every executed fix was verified, while machines still fail, nobody
-    was called and the rounds and the budget allow it."""
+    was called and the rounds and the budget allow it. A machine that recovered before its restart
+    counts too: what the swarm saw has changed."""
     executed = [r for r in last.results if r.executed]
-    if (done >= config.max_rounds or not last.sick_after or not executed or not all(r.verified for r in executed)
+    if (done >= config.max_rounds or not last.sick_after or not any(r.verified for r in last.results)
+            or not all(r.verified for r in executed)
             or any(r.level == APPROVAL and not r.executed for r in last.results)
             or (last.decision is not None and last.decision.escalate)):
         return False
@@ -130,8 +159,8 @@ def another_round(last: Round, done: int, config: LiveConfig, budget: BudgetTrac
 
 def follow_up(ticket: str, rounds: Sequence[Round]) -> str:
     last = rounds[-1]
-    fixed = Counter(r.action.action for r in last.results if r.verified)
-    done = ", ".join(f"{name} on {count} machine(s)" for name, count in fixed.items())
+    fixed = Counter(r.action.action for r in last.results if r.executed and r.verified)
+    done = ", ".join(f"{name} on {count} machine(s)" for name, count in fixed.items()) or "none was needed any more"
     return (f"{ticket}\nRound {last.number + 1}: the fixes of round {last.number} ({done}) are verified, yet "
             f"{len(last.sick_after)} machine(s) still fail after the soak. What failed only because of what was "
             "fixed has recovered by now: look for a cause of their own, or for a dependency that still fails.")
@@ -159,25 +188,35 @@ def merge(ticket: str, rounds: Sequence[Round], budget: BudgetTracker, seconds: 
                       tuple(f for rnd in rounds for f in rnd.findings), sum(rnd.rejected for rnd in rounds),
                       tuple(results), tuple(b for rnd in rounds for b in rnd.blocked), rounds[0].sick_before,
                       rounds[-1].sick_after, usage["agents"], usage["llm_calls"], usage["tokens"], seconds,
-                      tuple(notes), len(rounds))
+                      tuple(notes), len(rounds), unique_security(s for rnd in rounds for s in rnd.security),
+                      tuple(sorted({text for rnd in rounds for text in rnd.read})))
 
 
 def investigate(snapshot: Snapshot, sigs: Sequence[Signature], ticket: str, llm_factory: LLMFactory,
-                config: LiveConfig, budget: BudgetTracker,
-                audit: AuditLog) -> tuple[tuple[LiveFinding, ...], int, Decision | None, list[str]]:
-    """Scouts, then the lead: (verified findings, rejected claims, decision or None, notes)."""
+                config: LiveConfig, budget: BudgetTracker, audit: AuditLog, passing: Passing) -> Inquiry:
+    """Scouts, then code (evidence and injection checks), then the lead on typed findings only."""
     if all(s.healthy for s in sigs):
-        return (), 0, None, ["every machine is healthy"]
+        return Inquiry((), 0, None, ("every machine is healthy",))
     outcomes = _scout(snapshot, sigs, ticket, llm_factory, config, budget, audit)
     findings = tuple(f for o in outcomes for f in o.findings)
     rejected = sum(o.rejected for o in outcomes)
-    notes = [f"{o.agent}: {o.error}" for o in outcomes if o.error]
+    notes = tuple(f"{o.agent}: {o.error}" for o in outcomes if o.error)
+    security = file_security(snapshot, outcomes, audit)
     try:
-        decision, lead = _decide(snapshot, sigs, ticket, findings, rejected, llm_factory, budget, audit)
+        decision, lead = _decide(snapshot, sigs, ticket, findings, rejected, llm_factory, budget, audit, passing)
     except BudgetExceeded as exc:
-        return findings, rejected, None, notes + [f"lead stopped: {exc}"]
-    notes += [f"lead: {lead.error}"] if lead.error else []
-    return findings, rejected + lead.rejected, decision, notes
+        return Inquiry(findings, rejected, None, notes + (f"lead stopped: {exc}",), security)
+    notes += (f"lead: {lead.error}",) if lead.error else ()
+    return Inquiry(findings, rejected + lead.rejected, decision, notes, security)
+
+
+def file_security(snapshot: Snapshot, outcomes: Sequence[AgentOutcome], audit: AuditLog) -> tuple[SecurityFinding, ...]:
+    """Every prompt-injection attempt the detector or a scout found, filed in the audit log."""
+    found = security_findings(snapshot, outcomes)
+    for item in found:
+        audit.record("injection_flagged", line=item.line_id, machine=item.machine, rules=list(item.rules),
+                     reported_by=list(item.reported_by))
+    return found
 
 
 def _scout(snapshot: Snapshot, sigs: Sequence[Signature], ticket: str, llm_factory: LLMFactory,
@@ -189,7 +228,7 @@ def _scout(snapshot: Snapshot, sigs: Sequence[Signature], ticket: str, llm_facto
         agent, machine, sig, focus, others = item
         task = scout_task(snapshot, ticket, machine, f"{sig.id}: {sig.summary}", focus, others)
         try:
-            return run_scout(snapshot, llm_factory(agent), agent, task, budget, audit)
+            return run_scout(snapshot, llm_factory(agent), agent, task, budget, audit, sig.machines)
         except BudgetExceeded as exc:
             return AgentOutcome(agent, (), None, 0, 0, f"stopped: {exc}", 0)
 
@@ -210,10 +249,11 @@ def scout_plan(sigs: Sequence[Signature], max_scouts: int) -> list[tuple[str, st
 
 
 def _decide(snapshot: Snapshot, sigs: Sequence[Signature], ticket: str, findings: Sequence[LiveFinding],
-            rejected: int, llm_factory: LLMFactory, budget: BudgetTracker,
-            audit: AuditLog) -> tuple[Decision | None, AgentOutcome]:
-    validate = decision_validator(snapshot, sigs, findings)
-    task = lead_task(ticket, sigs, findings, rejected)
+            rejected: int, llm_factory: LLMFactory, budget: BudgetTracker, audit: AuditLog,
+            passing: Passing) -> tuple[Decision | None, AgentOutcome]:
+    validate = decision_validator(snapshot, sigs, findings, passing)
+    task = lead_task(ticket, sigs, findings, rejected, snapshot, LEAD_TOOLS)
+    audit.record("lead_input", findings=finding_rows(sigs, findings, snapshot), rejected=rejected)
     decision, outcome = run_lead(snapshot, llm_factory("lead"), task, validate, budget, audit)
     if not isinstance(decision, Decision):
         return None, outcome
@@ -222,22 +262,16 @@ def _decide(snapshot: Snapshot, sigs: Sequence[Signature], ticket: str, findings
     return decision, outcome
 
 
-def lead_task(ticket: str, sigs: Sequence[Signature], findings: Sequence[LiveFinding], rejected: int) -> str:
-    where = {m: s.id for s in sigs for m in s.machines}
-    rows = [f"- {f.machine} ({where.get(f.machine, '?')}) {f.verdict} {f.kind} (confidence {f.confidence:.1f}): "
-            f"{f.cause}" + (f" [comes from: {f.cause_component}]" if f.cause_component else "") + " evidence: "
-            + "; ".join(f"[{r.id}] \"{r.quote[:100]}\"" for r in f.evidence[:3]) for f in findings]
-    listed = [f"{s.id}: {s.summary}; machines: {', '.join(s.machines[:IDS_SHOWN])}"
-              + (" ..." if len(s.machines) > IDS_SHOWN else "") for s in sigs]
-    return "\n".join([f"Ticket: {ticket}", "", "Signatures:", *listed, "",
-                      "Verified findings:", *(rows or ["(none)"]), "",
-                      f"Claims sent back by the evidence check: {rejected}",
-                      "Dependencies: web calls api; api calls partner (owned by someone else).", "",
-                      f"Decide. You may check facts with tools first (at most {LEAD_TOOLS} calls)."])
+def unique_security(found: Iterable[SecurityFinding]) -> tuple[SecurityFinding, ...]:
+    """Each attempt once, as first found: a later round reads the same line again under a new id."""
+    kept: dict[tuple[str, str], SecurityFinding] = {}
+    for item in found:
+        kept.setdefault((item.machine, item.text), item)
+    return tuple(kept.values())
 
 
 def status_of(results: Sequence[LiveResult], sick_after: Sequence[str]) -> str:
-    verified = any(r.verified for r in results)
+    verified = any(r.executed and r.verified for r in results)
     if not sick_after:
         return RESOLVED if verified else NO_ACTION
     if verified:

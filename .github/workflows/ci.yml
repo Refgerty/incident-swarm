@@ -14,7 +14,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: pip install -e . pytest
+        run: pip install -e '.[claude]' pytest
       - name: Tests
         run: pytest -q
       - name: Offline demo, 100 of 1000 hosts

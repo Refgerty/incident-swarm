@@ -3,22 +3,26 @@ growing batches, each wave verified together and undone where it did not help; t
 
 A rollback is a rollback of the release: every machine of the group still on that release goes
 back, standby machines included (they stay stopped), not just the ones that already failed.
+
+A failing check can outlive its cause, so before every wave the machines still to be restarted are
+looked at again, and those that pass every check by now are left alone.
 """
 
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 
 from ..audit import AuditLog
 from ..budget import BudgetExceeded, BudgetTracker
 from ..policy import APPROVAL, AUTO
-from .catalog import ROLLBACK, LiveAction, LiveResult, execute, expectation, level_for, precheck, undo, verify_many
+from .catalog import (RESTART, ROLLBACK, LiveAction, LiveResult, execute, expectation, level_for, precheck, undo,
+                      verify_many)
 from .config import LiveConfig
 from .decision import Decision
 from .flyapi import FlyAPI, FlyError
-from .lab import LabState, unhealthy
+from .lab import LabState, passing_now, unhealthy
 from .observe import Signature, Snapshot
 
 LAYER = {"partner": 0, "api": 1, "web": 2}
@@ -64,9 +68,12 @@ def roll_out(api: FlyAPI, snapshot: Snapshot, actions: Sequence[LiveAction], aut
                     for a in actions if level_for(a.action, autonomy) != AUTO)
     auto = [a for a in actions if level_for(a.action, autonomy) == AUTO]
     done: list[LiveResult] = []
-    plan = [(group, index, wave) for group, items in layers(auto, snapshot)
-            for index, wave in enumerate(waves(items, config.batch_size, config.batch_growth))]
-    for number, (group, index, wave) in enumerate(plan):
+    plan = ((group, index, wave, recovered) for group, items in layers(auto, snapshot)
+            for index, (wave, recovered) in enumerate(waves(api, items, config.batch_size, config.batch_growth)))
+    for number, (group, index, wave, recovered) in enumerate(plan):
+        done += leave_alone(recovered, audit)
+        if not wave:
+            continue
         try:
             budget.check()
         except BudgetExceeded as exc:
@@ -91,14 +98,25 @@ def layers(actions: Sequence[LiveAction], snapshot: Snapshot) -> list[tuple[str,
     return sorted(by_group.items(), key=lambda item: LAYER.get(item[0], len(LAYER)))
 
 
-def waves(items: Sequence[LiveAction], first: int, growth: int) -> list[list[LiveAction]]:
-    if not items:
-        return []
-    result, rest, size = [list(items[:1])], list(items[1:]), first
+def waves(api: FlyAPI, items: Sequence[LiveAction], first: int,
+          growth: int) -> Iterator[tuple[list[LiveAction], list[LiveAction]]]:
+    """(the next wave, the restarts nobody needs any more): a canary that still fails, then growing
+    batches. Each pair is cut when it is asked for, after the wave before it was verified. Only
+    restarts are dropped: a rollback or more memory changes what a machine runs, passing or not."""
+    rest, size, following = list(items), 1, first
     while rest:
-        result.append(rest[:size])
-        rest, size = rest[size:], size * growth
-    return result
+        passing = passing_now(api, (a.machine for a in rest if a.action == RESTART))
+        recovered = [a for a in rest if a.action == RESTART and a.machine in passing]
+        rest = [a for a in rest if a.action != RESTART or a.machine not in passing]
+        yield rest[:size], recovered
+        rest, size, following = rest[size:], following, following * growth
+
+
+def leave_alone(actions: Sequence[LiveAction], audit: AuditLog) -> list[LiveResult]:
+    results = [LiveResult(a, AUTO, False, True, False, "passes every check again, left alone", 0.0) for a in actions]
+    for result in results:
+        _record(result, audit)
+    return results
 
 
 def run_wave(api: FlyAPI, wave: Sequence[LiveAction], snapshot: Snapshot, audit: AuditLog,
@@ -122,10 +140,14 @@ def run_wave(api: FlyAPI, wave: Sequence[LiveAction], snapshot: Snapshot, audit:
         flag, note = undone.get(action.machine, (False, ""))
         results.append(LiveResult(action, AUTO, True, ok, flag, reason + note, time.monotonic() - started))
     for r in results:
-        audit.record("action_result", machine=r.action.machine, action=r.action.action, signature=r.action.signature,
-                     to_release=r.action.to_release, executed=r.executed, verified=r.verified, undone=r.undone,
-                     reason=r.reason, seconds=round(r.seconds, 1))
+        _record(r, audit)
     return results
+
+
+def _record(r: LiveResult, audit: AuditLog) -> None:
+    audit.record("action_result", machine=r.action.machine, action=r.action.action, signature=r.action.signature,
+                 to_release=r.action.to_release, executed=r.executed, verified=r.verified, undone=r.undone,
+                 reason=r.reason, seconds=round(r.seconds, 1))
 
 
 def _execute_one(api: FlyAPI, action: LiveAction,

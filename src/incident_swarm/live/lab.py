@@ -9,9 +9,10 @@ read the deploy history and roll a machine back to an earlier release, the way C
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -117,26 +118,40 @@ def _release_from(data: Mapping[str, object]) -> Release:
 
 
 def machine_config(group: str, env: Mapping[str, str], release: str, owner: str, standby: bool) -> dict:
-    source = base64.b64encode(SERVICE_SOURCE.read_bytes()).decode("ascii")
     return {
         "image": IMAGE,
         "guest": {"cpu_kind": "shared", "cpus": 1, "memory_mb": MEMORY_MB},
         "init": {"cmd": ["python3", "-u", SERVICE_PATH]},
-        "files": [{"guest_path": SERVICE_PATH, "raw_value": source}],
+        "files": service_files(),
         "env": {**env, "RELEASE": release},
         "checks": {"http": dict(CHECK)},
         "restart": {"policy": "on-failure", "max_retries": 3},
         "metadata": {"fly_process_group": group, "lab_group": group, "lab_release": release,
-                     "lab_owner": owner, "lab_standby": "true" if standby else "false"},
+                     "lab_owner": owner, "lab_standby": "true" if standby else "false",
+                     "lab_service": service_version()},
     }
 
 
 def with_release(config: Mapping[str, object], release: Release) -> dict:
-    """``config`` moved to ``release``: its settings and its name, everything else unchanged."""
+    """``config`` moved to ``release``: its settings and its name, and the lab service as this
+    checkout has it (a release changes settings, never the service); everything else unchanged."""
     updated = json.loads(json.dumps(config))
     updated["env"] = {**dict(release.env), "RELEASE": release.name}
-    updated["metadata"] = {**updated.get("metadata", {}), "lab_release": release.name}
+    updated["files"] = service_files()
+    updated["metadata"] = {**updated.get("metadata", {}), "lab_release": release.name,
+                           "lab_service": service_version()}
     return updated
+
+
+def service_files() -> list[dict[str, str]]:
+    """The lab service as a file of the machine."""
+    return [{"guest_path": SERVICE_PATH, "raw_value": base64.b64encode(SERVICE_SOURCE.read_bytes()).decode("ascii")}]
+
+
+def service_version() -> str:
+    """A short hash of the lab service, kept in each machine's metadata: a machine created or
+    updated before the service changed carries another one, and the next reset updates it."""
+    return hashlib.sha256(SERVICE_SOURCE.read_bytes()).hexdigest()[:12]
 
 
 def now_iso() -> str:
@@ -278,8 +293,10 @@ def restore_roles(api: FlyAPI, lab: LabState) -> None:
 def _needs_reset(raw: Mapping[str, object] | None, good: Mapping[str, str], standby: bool) -> bool:
     if raw is None:
         return False
-    env = {k: v for k, v in dict((raw.get("config") or {}).get("env") or {}).items() if k != "RELEASE"}  # type: ignore[union-attr]
-    return env != dict(good) or (not standby and not is_healthy(raw))
+    config = dict(raw.get("config") or {})  # type: ignore[call-overload]
+    env = {k: v for k, v in dict(config.get("env") or {}).items() if k != "RELEASE"}
+    old_service = dict(config.get("metadata") or {}).get("lab_service") != service_version()
+    return env != dict(good) or old_service or (not standby and not is_healthy(raw))
 
 
 def _restore(api: FlyAPI, machine: LabMachine) -> None:
@@ -328,6 +345,18 @@ def is_healthy(machine: Mapping[str, object]) -> bool:
     checks = machine.get("checks") or []
     return machine.get("state") == "started" and bool(checks) and all(
         c.get("status") == "passing" for c in checks)  # type: ignore[union-attr]
+
+
+def passing_now(api: FlyAPI, machines: Iterable[str]) -> frozenset[str]:
+    """Which of ``machines`` pass every check by now: a failing check can outlive its cause. None of
+    them when the app cannot be read, so that what was seen last stands."""
+    wanted = frozenset(machines)
+    if not wanted:
+        return wanted
+    try:
+        return wanted & {str(m.get("id")) for m in api.list_machines() if is_healthy(m)}
+    except FlyError:
+        return frozenset()
 
 
 def teardown(api: FlyAPI, lab: LabState, destroy: bool = False) -> tuple[str, ...]:

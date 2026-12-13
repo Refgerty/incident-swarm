@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import threading
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -18,6 +18,7 @@ from .flyapi import FlyAPI, FlyError
 from .lab import PARTNER, STOPPED, LabState, Release
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+SHOWN_ID = re.compile(r"^\[([^\[\]\s]+/log/\d+)\] ", re.M)  # a log line as tools show it, at a line start
 EVENTS_KEPT = 8
 NORMALIZED_LEN = 60
 RUNNING_STEADY_S = 60.0  # a started machine whose last start is older than this is not crash-looping
@@ -67,6 +68,7 @@ class LogCache:
     def __init__(self, api: FlyAPI | None) -> None:
         self._api = api
         self._lines: dict[str, tuple[Line, ...]] = {}
+        self._shown: set[str] = set()
         self._lock = threading.Lock()
 
     def get(self, machine_id: str) -> tuple[Line, ...]:
@@ -80,6 +82,23 @@ class LogCache:
     def cached(self, machine_id: str) -> tuple[Line, ...]:
         with self._lock:
             return self._lines.get(machine_id, ())
+
+    def fetched(self) -> dict[str, tuple[Line, ...]]:
+        """Every machine's lines fetched so far: what the scouts have read."""
+        with self._lock:
+            return dict(self._lines)
+
+    def show(self, text: str) -> str:
+        """``text`` as it goes to an agent; the log lines in it (cited by id) count as read."""
+        ids = SHOWN_ID.findall(text)
+        with self._lock:
+            self._shown.update(ids)
+        return text
+
+    def shown(self) -> tuple[Line, ...]:
+        """Every fetched log line some agent was shown, in fetch order."""
+        with self._lock:
+            return tuple(line for lines in self._lines.values() for line in lines if line.id in self._shown)
 
     def _fetch(self, machine_id: str) -> tuple[Line, ...]:
         if self._api is None:
@@ -286,13 +305,18 @@ def is_history(snapshot: Snapshot, line_id: str) -> bool:
 
 
 def _summary(views: Sequence[MachineView]) -> str:
+    return describe(views, lambda output: output[:70])
+
+
+def describe(views: Sequence[MachineView], check_output: Callable[[str], str]) -> str:
+    """One line for machines that look the same; ``check_output`` renders what a failing check said."""
     view = views[0]
     if view.standby and view.state in STOPPED:
         state = "stopped on purpose (standby)"
     elif view.healthy:
         state = "healthy"
     else:
-        checks = ", ".join(f"{n} {s} ({o[:70]})" for n, s, o in view.checks) or "no checks"
+        checks = ", ".join(f"{n} {s} ({check_output(o)})" for n, s, o in view.checks) or "no checks"
         state = f"{view.state}; {checks}" + (f"; last exit {view.last_exit}" if view.last_exit else "")
     owner = ", partner-owned" if view.external else ""
     regions = sorted({v.region for v in views})

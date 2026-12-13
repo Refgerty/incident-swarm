@@ -9,6 +9,10 @@ description = "Agent swarm for incident response with guardrails: fan-out scouts
 requires-python = ">=3.12"
 dependencies = []
 
+[project.optional-dependencies]
+# The Claude backend (--llm claude); the core needs nothing beyond the standard library.
+claude = ["anthropic>=2.20"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 

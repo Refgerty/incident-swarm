@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 import pytest
 from live_support import make_lab
 
+from incident_swarm.live.agents import LiveFinding
 from incident_swarm.live.decision import decision_validator, history_doubt
 from incident_swarm.live.lab import LabState
 from incident_swarm.live.observe import Line, epoch, failing_since, is_history, signatures, take_snapshot
@@ -86,8 +87,11 @@ def test_a_decision_built_on_an_earlier_problem_is_sent_back_once() -> None:
     run_tool(snap, "logs", {"id": api})
     old = next(line.id for line in snap.logs.cached(api) if "partner API unreachable" in line.text)
     data = {"diagnosis": "the partner's name does not resolve", "escalate": "check the DNS record",
-            "evidence": [{"id": old, "quote": "partner API unreachable"}]}
-    validate = decision_validator(snap, signatures(snap), ())
+            "evidence": [old]}  # the lead cites ids only, the ones a scout's verified finding quoted
+    scout = LiveFinding(machine=api, verdict="symptom", kind="external_dependency", cause="the partner is down",
+                        cause_component="partner", evidence=(EvidenceRef(id=old, quote="partner API unreachable"),),
+                        confidence=0.6, agent="scout-S1-1")
+    validate = decision_validator(snap, signatures(snap), (scout,))
     with pytest.raises(ValueError, match="belongs to an earlier problem"):
         validate(data)
     with pytest.raises(ValueError, match="every partner machine it calls passes"):

@@ -1,9 +1,9 @@
 """LLM backends and reply parsing (SPEC "llm.py").
 
 The protocol is deliberately tiny: ``complete(system, messages) -> LLMReply``.
-Two backends ship: the deterministic offline ``ScriptedLLM`` (defined in
-scripted.py and re-exported here) and an OpenAI-compatible HTTP client used for
-DeepSeek and Ollama.
+Three backends ship: the deterministic offline ``ScriptedLLM`` (defined in
+scripted.py and re-exported here), an OpenAI-compatible HTTP client used for
+DeepSeek and Ollama, and ``AnthropicLLM`` (claude.py) for Claude through the official SDK.
 """
 
 from __future__ import annotations
@@ -245,6 +245,13 @@ def make_llm(spec: str, seed: int = 0, error_rate: float = 0.0) -> LLM:
         )
     if spec.startswith("ollama:"):
         return OpenAICompatLLM(base_url=OLLAMA_BASE_URL, model=_model_from_spec(spec))
+    if spec == "claude" or spec.startswith("claude:"):
+        from .claude import CLAUDE_MODEL, AnthropicLLM
+
+        return AnthropicLLM(
+            model=CLAUDE_MODEL if spec == "claude" else _model_from_spec(spec),
+            retries=REMOTE_RETRIES,
+        )
     raise ValueError(f"unknown LLM spec: {spec!r}")
 
 

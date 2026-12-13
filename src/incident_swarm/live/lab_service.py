@@ -19,7 +19,9 @@ import socket
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -42,6 +44,8 @@ PID_FILE = "/tmp/lab-service.pid"
 LEAK_STEP_MB = 12
 CHUNK_MB = 8
 EX_CONFIG = 78
+REQUEST_CHARS = 200  # a logged path or user agent is cut here
+ESCAPED = ("Cc", "Cf", "Zl", "Zp")  # control, format (invisible, bidi) and line-separator characters
 
 # Harmless lines a real service prints all day: they look alarming and explain nothing.
 NOISE = (
@@ -119,12 +123,37 @@ def health() -> tuple[int, str]:
     return 503, "upstream unavailable"
 
 
+def request_line(path: str, user_agent: str) -> str:
+    """The access-log line of a request for a path the service does not serve: the decoded path and
+    the user agent. Control, format and line-separator characters are escaped and double quotes
+    become single ones, so a request can forge neither a line nor a field of its own; each field is
+    cut at REQUEST_CHARS, so one request cannot fill a reader's view."""
+    return f'GET {_field(urllib.parse.unquote_plus(path))} 404 ua="{_field(user_agent)}"'
+
+
+def _field(text: str) -> str:
+    escaped = _escaped(text.replace('"', "'"))
+    return escaped if len(escaped) <= REQUEST_CHARS else escaped[:REQUEST_CHARS] + "..."
+
+
+def _escaped(text: str) -> str:
+    return "".join(_escape(ch) if unicodedata.category(ch) in ESCAPED else ch for ch in text)
+
+
+def _escape(ch: str) -> str:
+    code = ord(ch)
+    return f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}" if code < 0x10000 else f"\\U{code:08x}"
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802 (the stdlib's name)
         if self.path in ("/health", "/v1/ping"):
             status, body = health()
-        else:
+        elif self.path == "/":
             status, body = 200, f"{ROLE} {RELEASE} on {MACHINE}"
+        else:  # users, crawlers and scanners: what they send ends up in the log
+            log("WARN", request_line(self.path, self.headers.get("User-Agent", "")))
+            status, body = 404, "not found"
         payload = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "text/plain")

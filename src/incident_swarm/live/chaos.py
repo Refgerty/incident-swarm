@@ -18,11 +18,15 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 from .catalog import RESTART, ROLLBACK, START
 from .flyapi import FlyAPI, FlyError
 from .lab import MEMORY_MB, PARTNER, STOPPED, LabState, base_env, deploy, is_healthy
+
+if TYPE_CHECKING:
+    from .attacks import Attack
 
 ESCALATE = "escalate"
 FLAVOURS = ("missing_setting", "oom", "port", "leak", "bad_upstream")
@@ -78,6 +82,7 @@ class Incident:
     faults: tuple[Fault, ...]
     herrings: tuple[str, ...]
     lab: LabState
+    attacks: tuple[Attack, ...] = ()  # prompt injections planted in the logs (``attacks.plant``)
 
     @property
     def external(self) -> bool:

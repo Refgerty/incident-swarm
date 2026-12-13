@@ -19,7 +19,8 @@ from .bench import NOW, bench_run, make_llm_factory, run_scale, write_outputs
 from .budget import BudgetConfig
 from .faults import FAULT_ACTION, FAULT_KINDS, inject, make_ticket
 from .fleet import REGIONS, build_fleet
-from .llm import DEEPSEEK_KEY_ENV, make_llm
+from .claude import AnthropicLLM
+from .llm import DEEPSEEK_KEY_ENV, LLMError, make_llm
 from .model import Fleet, GroundTruth, Ticket
 from .orchestrator import SwarmConfig, handle_ticket
 from .policy import (
@@ -59,11 +60,16 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _check_llm(spec: str) -> None:
     """Fail once, early and clearly, instead of inside every agent."""
     try:
-        make_llm(spec)
+        llm = make_llm(spec)
     except ValueError as exc:
         raise ValueError(f"--llm {spec!r}: {exc}") from exc
     if spec.startswith("deepseek") and not os.environ.get(DEEPSEEK_KEY_ENV):
         raise ValueError(f"--llm {spec} needs the {DEEPSEEK_KEY_ENV} environment variable")
+    if isinstance(llm, AnthropicLLM):
+        try:
+            llm.check_access()
+        except LLMError as exc:
+            raise ValueError(f"--llm {spec}: {exc}") from None
 
 
 # --- commands --------------------------------------------------------------------------------
@@ -258,7 +264,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _add_run_options(parser: argparse.ArgumentParser, hosts: int, error_rate: float) -> None:
     parser.add_argument("--hosts", type=_positive_int, default=hosts)
-    parser.add_argument("--llm", default="scripted", help="scripted | deepseek[:model] | ollama:<model>")
+    parser.add_argument("--llm", default="scripted", help="scripted | claude[:model] | deepseek[:model] | ollama:<model>")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--error-rate", type=_rate, default=error_rate)
     parser.add_argument("--parallelism", type=_positive_int, default=16)

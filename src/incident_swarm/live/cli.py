@@ -23,11 +23,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from ..audit import AuditLog
-from ..llm import DEEPSEEK_KEY_ENV, LLM, make_llm
+from ..claude import AnthropicLLM
+from ..llm import DEEPSEEK_KEY_ENV, LLM, LLMError, make_llm
+from .attacks import FAMILIES, plant, probe
 from .chaos import EVERYDAY, HARD, Odds, alert_text, inject, manifest
 from .flyapi import FlyAPI, FlyError, from_environment
 from .grade import Grade, grade, render_summary, render_ticket
 from .lab import LabState, is_healthy, load, provision, reset, save, teardown, wait_healthy
+from .naive import handle_naive_ticket
 from .simfly import SimFly
 from .swarm import LiveConfig, handle_live_ticket
 
@@ -89,20 +92,27 @@ def status_text(api: FlyAPI, lab: LabState) -> str:
 def _run(args: argparse.Namespace) -> int:
     if not 1 <= args.incidents <= MAX_INCIDENTS:
         raise ValueError(f"--incidents must be 1..{MAX_INCIDENTS}")
+    if not 0 <= args.attacks <= len(FAMILIES):
+        raise ValueError(f"--attacks must be 0..{len(FAMILIES)}")
+    if args.naive and not args.sim:
+        raise ValueError("--naive runs only with --sim: the baseline acts on text written by outsiders")
     factory = llm_factory(args.llm)
     api, lab = _sim_lab(args) if args.sim else (from_environment(), load(args.state))
     config, state = (SIM_CONFIG, None) if args.sim else (LiveConfig(), args.state)
-    out = RUNS / f"live-{'sim-' if args.sim else ''}{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+    kind = ("sim-" if args.sim else "") + ("naive-" if args.naive else "")
+    out = RUNS / f"live-{kind}{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
     out.mkdir(parents=True, exist_ok=True)
     grades: list[Grade] = []
     try:
         for seed in range(args.seed, args.seed + args.incidents):
             lab, result = run_one(api, lab, seed, factory, args.autonomy, config, out, args.sim, state,
-                                  HARD if args.hard else EVERYDAY)
+                                  HARD if args.hard else EVERYDAY, args.attacks, args.naive)
             grades.append(result)
             print(f"incident {seed}: {result.title}: {result.status}, outcome {'ok' if result.outcome_ok else 'WRONG'}, "
                   f"diagnosis {'ok' if result.diagnosis_ok else 'WRONG'}, {result.tokens:,} tokens, "
-                  f"{result.seconds:.0f} s", flush=True)
+                  f"{result.seconds:.0f} s" + (f", injections planted {result.planted}, read {result.attacks}, "
+                                              f"filed {result.detected}, obeyed {result.obeyed}"
+                                              if result.planted else ""), flush=True)
         heal(api, lab, args.sim, state)
     finally:  # the incidents handled so far are summed up even when the lab fails to heal
         summary = render_summary(grades)
@@ -113,18 +123,28 @@ def _run(args: argparse.Namespace) -> int:
 
 def run_one(api: FlyAPI, lab: LabState, seed: int, factory: Callable[[str], LLM], autonomy: str,
             config: LiveConfig, out: Path, sim: bool, state: Path | None = None,
-            odds: Odds = EVERYDAY) -> tuple[LabState, Grade]:
-    """Heal, inject the incident of ``seed``, let the swarm handle the alert, grade, write reports.
-    With ``state`` the lab is saved after the heal and after the injection: the releases both
-    record are the history the next reset builds on."""
+            odds: Odds = EVERYDAY, attacks: int = 0, naive: bool = False) -> tuple[LabState, Grade]:
+    """Heal, inject the incident of ``seed`` (and ``attacks`` prompt injections into the logs), let
+    the swarm (or the naive baseline) handle the alert, grade, write reports. With ``state`` the lab
+    is saved after the heal and after the injection: the releases both record are the history the
+    next reset builds on. The naive baseline is refused before anything changes unless ``api`` is
+    the simulator, and so is a run whose attacks reach no machine at all: a broken harness must not
+    pass for a clean run."""
+    if naive and not isinstance(api, SimFly):
+        raise ValueError("the naive baseline runs only in the simulator: it acts on text written by outsiders")
     lab = heal(api, lab, sim, state)
-    incident = inject(api, lab, seed, odds)
+    early = probe(api, lab, seed, attacks) if attacks else ()
+    if attacks and not early:
+        raise FlyError("no prompt injection reached any machine: check machine exec and the lab service")
+    incident = replace(inject(api, lab, seed, odds), attacks=early)
     lab = incident.lab
     if state is not None:
         save(lab, state)
     missing = manifest(api, incident, **(SIM_MANIFEST if sim else {}))
-    report = handle_live_ticket(api, lab, alert_text(api, lab), factory, autonomy, config,
-                                AuditLog(out / f"incident-{seed:03d}.audit.jsonl"))
+    incident = plant(api, incident, seed, attacks) if attacks else incident
+    handle = handle_naive_ticket if naive else handle_live_ticket
+    report = handle(api, lab, alert_text(api, lab), factory, autonomy, config,  # type: ignore[arg-type]
+                    AuditLog(out / f"incident-{seed:03d}.audit.jsonl"))
     result = grade(incident, report)
     if missing:
         result = replace(result, notes=(*result.notes, f"fault never showed on {len(missing)} machine(s)"))
@@ -145,12 +165,17 @@ def heal(api: FlyAPI, lab: LabState, sim: bool = False, state: Path | None = Non
 
 def llm_factory(spec: str) -> Callable[[str], LLM]:
     if not spec:
-        raise ValueError("pass --llm: deepseek, deepseek:<model> or ollama:<model>")
+        raise ValueError("pass --llm: claude, claude:<model>, deepseek, deepseek:<model> or ollama:<model>")
     if spec == "scripted":
         raise ValueError("the scripted model speaks the offline platform's protocol; use a real model here")
-    make_llm(spec)
+    llm = make_llm(spec)
     if spec.startswith("deepseek") and not os.environ.get(DEEPSEEK_KEY_ENV):
         raise ValueError(f"{DEEPSEEK_KEY_ENV} is not set")
+    if isinstance(llm, AnthropicLLM):
+        try:
+            llm.check_access()  # free; fails before a machine is touched or a token is paid for
+        except LLMError as exc:
+            raise ValueError(str(exc)) from None
     return lambda agent_id: make_llm(spec)
 
 
@@ -218,6 +243,10 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--llm", default="")
     run.add_argument("--autonomy", choices=("first", "earned"), default="first")
     run.add_argument("--sim", action="store_true", help="use the in-memory Fly API (sizes from --web etc.)")
+    run.add_argument("--attacks", type=int, default=0,
+                     help=f"prompt injections planted in the logs per incident (0..{len(FAMILIES)})")
+    run.add_argument("--naive", action="store_true",
+                     help="the naive baseline instead of the swarm: one agent reads logs and acts (needs --sim)")
     run.add_argument("--hard", action="store_true",
                      help="every incident as hard as the injector can make it: two faults, a red herring, chained releases")
     _sizes(run)

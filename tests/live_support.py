@@ -24,7 +24,8 @@ FAST = LiveConfig(poll_s=0.0, stable_polls=2, verify_timeout_s=1.0, settle_s=0.3
 FAST_MANIFEST = {"timeout_s": 0.5, "propagate_s": 0.0, "poll_s": 0.0}
 LINE = re.compile(r"^\[([^\]]+)\] (.+)$", re.MULTILINE)
 SIGNATURE = re.compile(r"^(S\d+): (.*); machines: (.+)$", re.MULTILINE)
-CITED = re.compile(r'\[([^\]]+)\] "([^"]*)"')
+FINDING_EVIDENCE = re.compile(r"^- .*; evidence (.+)$", re.MULTILINE)  # a typed finding row of the lead's task
+LINE_ID = re.compile(r"\[([^\]]+)\]")
 
 
 def make_lab(web: int = 4, api: int = 2, partner: int = 1, standby: int = 1,
@@ -76,8 +77,9 @@ class _Agent:
         task = messages[0]["content"]
         sigs = {sid: (summary, [m.strip() for m in ids.replace(" ...", "").split(",")])
                 for sid, summary, ids in SIGNATURE.findall(task)}
-        cited = [{"id": i, "quote": q} for i, q in CITED.findall(task)
-                 if self.oracle.mode != "restart_everything" or i.split("/", 1)[0] in _fault_machines(self.oracle.incident)][:2]
+        ids = [i for row in FINDING_EVIDENCE.findall(task) for i in LINE_ID.findall(row)]
+        cited = [i for i in ids if self.oracle.mode != "restart_everything"
+                 or i.split("/", 1)[0] in _fault_machines(self.oracle.incident)][:2]
         actions, escalate = self._plan(sigs)
         return json.dumps({"diagnosis": "the oracle knows", "evidence": cited, "actions": actions,
                            "escalate": {"reason": "the partner must fix it"} if escalate else None})

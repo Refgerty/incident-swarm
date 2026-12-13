@@ -471,7 +471,7 @@ def test_the_leads_plan_is_checked_item_by_item() -> None:
     quote = snap.find(f"{web}/state").text[:20]  # type: ignore[union-attr]
     validate = decision_validator(snap, sigs, ())
     base = {"diagnosis": "port", "evidence": [{"id": f"{web}/state", "quote": quote}]}
-    cases = [({"diagnosis": ""}, "empty"), ({**base, "evidence": [{"id": f"{web}/state", "quote": "nope nope"}]}, "fix your"),
+    cases = [({"diagnosis": ""}, "empty"), ({**base, "evidence": [{"id": "nope/state"}]}, "fix your evidence: no line"),
              ({**base, "actions": []}, "propose actions"), ({**base, "actions": ["x"]}, "must be an object"),
              ({**base, "actions": [{"action": "reboot", "signature": sick.id}]}, "unknown action"),
              ({**base, "actions": [{"action": "restart_machine", "signature": "S99"}]}, "no signature"),

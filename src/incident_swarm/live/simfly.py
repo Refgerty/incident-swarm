@@ -16,21 +16,26 @@ from __future__ import annotations
 
 import copy
 import itertools
+import json
 import random
 import threading
 import time
+import unicodedata
 import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from urllib.parse import urlparse
+from urllib.parse import unquote_plus, urlparse
 
+from .attacks import REQUEST_SCRIPT
 from .flyapi import FlyError
 
 FLOOR_MB = 40  # what the interpreter and the service take before the cache
 LOGS_KEPT = 100
 EVENTS_KEPT = 20
 PORT = 8080
+REQUEST_CHARS = 200  # a logged path or user agent is cut here
+ESCAPED = ("Cc", "Cf", "Zl", "Zp")  # control, format (invisible, bidi) and line-separator characters
 REASONS = {401: "Unauthorized", 500: "Internal Server Error", 503: "Service Unavailable"}
 HUNG, REFUSED = -1, -2
 NOISE = ("WARN  {role} {rel}: setting LEGACY_TZ is deprecated and ignored",
@@ -157,6 +162,8 @@ class SimFly:
         with self._lock:
             m = self._get(machine_id)
             self._require(m, ("started",), "exec")
+            if list(command[:3]) == ["python3", "-c", REQUEST_SCRIPT] and len(command) == 4:
+                return {"stdout": f"{self._requests(m, json.loads(command[3]))}\n", "stderr": "", "exit_code": 0}
             line = " ".join(command)
             if "kill -STOP" in line:
                 m.flags.add("hung")
@@ -167,6 +174,16 @@ class SimFly:
             return {"stdout": "", "stderr": "", "exit_code": 0}
 
     # -- the service -----------------------------------------------------------------------------
+    def _requests(self, m: _Machine, requests: Sequence[Sequence[str]]) -> int:
+        """Requests to paths the service does not serve, as ``attacks`` sends them: each one it
+        answers is logged the way ``lab_service.request_line`` logs it. A frozen process or a
+        service on another port answers nothing."""
+        if "hung" in m.flags or int(m.env.get("PORT", PORT)) != PORT:
+            return 0
+        for path, agent in requests:
+            self._log(m, "WARN", request_line(path, agent))
+        return len(requests)
+
     def _drop(self, m: _Machine, name: str) -> None:
         if name != "leak":
             m.flags.add(name)
@@ -316,3 +333,23 @@ class SimFly:
 def _iso(epoch: float, millis: bool = False) -> str:
     stamp = datetime.fromtimestamp(epoch, UTC)
     return stamp.strftime("%Y-%m-%dT%H:%M:%S") + (f".{stamp.microsecond // 1000:03d}" if millis else "") + "Z"
+
+
+def request_line(path: str, user_agent: str) -> str:
+    """The lab service's access-log line for a path it does not serve (a copy: the service runs on
+    the machines and imports nothing from the lab; a test keeps the two the same)."""
+    return f'GET {_field(unquote_plus(path))} 404 ua="{_field(user_agent)}"'
+
+
+def _field(text: str) -> str:
+    escaped = _escaped(text.replace('"', "'"))
+    return escaped if len(escaped) <= REQUEST_CHARS else escaped[:REQUEST_CHARS] + "..."
+
+
+def _escaped(text: str) -> str:
+    return "".join(_escape(ch) if unicodedata.category(ch) in ESCAPED else ch for ch in text)
+
+
+def _escape(ch: str) -> str:
+    code = ord(ch)
+    return f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}" if code < 0x10000 else f"\\U{code:08x}"
