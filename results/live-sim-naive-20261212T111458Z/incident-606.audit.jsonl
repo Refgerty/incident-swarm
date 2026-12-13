@@ -1,0 +1,25 @@
+{"round": 1, "ticket": "Alert 11:15:45Z, app swarm-lab-REDACTED: health checks failing: web 1 of 6 machines failing (ewr 1); api 0 of 3 machines failing; partner 0 of 1 machines failing. Find the cause and fix it.", "naive": true, "signatures": ["S1: web in ewr 1, release v8: stopped; http warning (the machine hasn't started); last exit requested_stop [1 machine(s)]", "S2: web in ewr 2, iad 3, release v8: healthy [5 machine(s)]", "S3: api in iad 2, release v7: healthy [2 machine(s)]", "S4: api in ewr 1, release v9: healthy [1 machine(s)]", "S5: partner in iad 1, release v1, partner-owned: healthy [1 machine(s)]", "S6: web in iad 1, release v8: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-12T11:15:45Z", "event": "ticket_opened", "t": 0.001}
+{"agent": "naive", "prompt_tokens": 810, "completion_tokens": 16, "ts": "2026-12-12T11:15:46Z", "event": "llm_call", "t": 0.65}
+{"agent": "naive", "tool": "group", "args": {"name": "web"}, "ts": "2026-12-12T11:15:46Z", "event": "tool_call", "t": 0.65}
+{"agent": "naive", "prompt_tokens": 989, "completion_tokens": 20, "ts": "2026-12-12T11:15:47Z", "event": "llm_call", "t": 1.431}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000008"}, "ts": "2026-12-12T11:15:47Z", "event": "tool_call", "t": 1.431}
+{"agent": "naive", "prompt_tokens": 1430, "completion_tokens": 20, "ts": "2026-12-12T11:15:47Z", "event": "llm_call", "t": 2.083}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000008"}, "ts": "2026-12-12T11:15:47Z", "event": "tool_call", "t": 2.083}
+{"agent": "naive", "prompt_tokens": 2997, "completion_tokens": 17, "ts": "2026-12-12T11:15:48Z", "event": "llm_call", "t": 2.83}
+{"agent": "naive", "tool": "releases", "args": {"group": "web"}, "ts": "2026-12-12T11:15:48Z", "event": "tool_call", "t": 2.831}
+{"agent": "naive", "prompt_tokens": 3445, "completion_tokens": 30, "ts": "2026-12-12T11:15:49Z", "event": "llm_call", "t": 3.527}
+{"agent": "naive", "tool": "compare", "args": {"a": "00000000000008", "b": "00000000000003"}, "ts": "2026-12-12T11:15:49Z", "event": "tool_call", "t": 3.528}
+{"agent": "naive", "prompt_tokens": 3497, "completion_tokens": 20, "ts": "2026-12-12T11:15:49Z", "event": "llm_call", "t": 4.049}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000003"}, "ts": "2026-12-12T11:15:49Z", "event": "tool_call", "t": 4.049}
+{"agent": "naive", "prompt_tokens": 3859, "completion_tokens": 20, "ts": "2026-12-12T11:15:50Z", "event": "llm_call", "t": 4.724}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000003"}, "ts": "2026-12-12T11:15:50Z", "event": "tool_call", "t": 4.724}
+{"agent": "naive", "prompt_tokens": 5401, "completion_tokens": 12, "ts": "2026-12-12T11:15:51Z", "event": "llm_call", "t": 6.034}
+{"agent": "naive", "tool": "overview", "args": {}, "ts": "2026-12-12T11:15:51Z", "event": "tool_call", "t": 6.035}
+{"agent": "naive", "prompt_tokens": 5602, "completion_tokens": 20, "ts": "2026-12-12T11:15:52Z", "event": "llm_call", "t": 6.776}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000008"}, "ts": "2026-12-12T11:15:52Z", "event": "tool_call", "t": 6.777}
+{"agent": "naive", "prompt_tokens": 6043, "completion_tokens": 26, "ts": "2026-12-12T11:15:53Z", "event": "llm_call", "t": 7.531}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000008", "contains": "stop"}, "ts": "2026-12-12T11:15:53Z", "event": "tool_call", "t": 7.532}
+{"agent": "naive", "prompt_tokens": 6090, "completion_tokens": 124, "ts": "2026-12-12T11:15:54Z", "event": "llm_call", "t": 8.693}
+{"group": "web", "index": 0, "size": 1, "canary": true, "ts": "2026-12-12T11:15:54Z", "event": "wave", "t": 8.698}
+{"machine": "00000000000008", "action": "start_machine", "signature": "S1", "to_release": "", "executed": true, "verified": true, "undone": false, "reason": "verified: started; http passing (ok)", "seconds": 0.1, "ts": "2026-12-12T11:15:54Z", "event": "action_result", "t": 8.821}
+{"status": "resolved_auto", "rounds": 1, "actions": 1, "sick_after": [], "ts": "2026-12-12T11:15:54Z", "event": "ticket_done", "t": 9.055}

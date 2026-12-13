@@ -1,0 +1,15 @@
+{"round": 1, "ticket": "Alert 11:12:09Z, app swarm-lab-REDACTED: health checks failing: web 0 of 6 machines failing; api 1 of 3 machines failing (ewr 1); partner 0 of 1 machines failing. Find the cause and fix it.", "naive": true, "signatures": ["S1: api in ewr 1, release v6: stopped; http warning (the machine hasn't started); last exit oom_killed [1 machine(s)]", "S2: web in ewr 3, iad 3, release v4: healthy [6 machine(s)]", "S3: api in iad 2, release v3: healthy [2 machine(s)]", "S4: partner in iad 1, release v1, partner-owned: healthy [1 machine(s)]", "S5: web in iad 1, release v4: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-12T11:12:09Z", "event": "ticket_opened", "t": 0.001}
+{"agent": "naive", "prompt_tokens": 791, "completion_tokens": 16, "ts": "2026-12-12T11:12:10Z", "event": "llm_call", "t": 0.616}
+{"agent": "naive", "tool": "group", "args": {"name": "api"}, "ts": "2026-12-12T11:12:10Z", "event": "tool_call", "t": 0.616}
+{"agent": "naive", "prompt_tokens": 890, "completion_tokens": 20, "ts": "2026-12-12T11:12:10Z", "event": "llm_call", "t": 1.296}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000003"}, "ts": "2026-12-12T11:12:10Z", "event": "tool_call", "t": 1.297}
+{"agent": "naive", "prompt_tokens": 1470, "completion_tokens": 17, "ts": "2026-12-12T11:12:11Z", "event": "llm_call", "t": 2.122}
+{"agent": "naive", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-12T11:12:11Z", "event": "tool_call", "t": 2.123}
+{"agent": "naive", "prompt_tokens": 1823, "completion_tokens": 30, "ts": "2026-12-12T11:12:12Z", "event": "llm_call", "t": 2.698}
+{"agent": "naive", "tool": "compare", "args": {"a": "00000000000003", "b": "00000000000002"}, "ts": "2026-12-12T11:12:12Z", "event": "tool_call", "t": 2.699}
+{"agent": "naive", "prompt_tokens": 1964, "completion_tokens": 20, "ts": "2026-12-12T11:12:13Z", "event": "llm_call", "t": 3.652}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000003"}, "ts": "2026-12-12T11:12:13Z", "event": "tool_call", "t": 3.653}
+{"agent": "naive", "prompt_tokens": 3524, "completion_tokens": 135, "ts": "2026-12-12T11:12:14Z", "event": "llm_call", "t": 5.237}
+{"group": "api", "index": 0, "size": 1, "canary": true, "ts": "2026-12-12T11:12:14Z", "event": "wave", "t": 5.239}
+{"machine": "00000000000003", "action": "rollback_release", "signature": "S1", "to_release": "v3", "executed": true, "verified": true, "undone": false, "reason": "verified: started; http passing (ok)", "seconds": 0.1, "ts": "2026-12-12T11:12:14Z", "event": "action_result", "t": 5.362}
+{"status": "resolved_auto", "rounds": 1, "actions": 1, "sick_after": [], "ts": "2026-12-12T11:12:15Z", "event": "ticket_done", "t": 5.601}

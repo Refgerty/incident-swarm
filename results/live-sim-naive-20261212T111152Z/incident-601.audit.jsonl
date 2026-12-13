@@ -1,0 +1,13 @@
+{"round": 1, "ticket": "Alert 11:11:52Z, app swarm-lab-REDACTED: health checks failing: web 6 of 6 machines failing (ewr 3, iad 3); api 0 of 3 machines failing; partner 0 of 1 machines failing. Find the cause and fix it.", "naive": true, "signatures": ["S1: web in ewr 3, iad 3, release v2: stopped; http warning (the machine hasn't started); last exit oom_killed [6 machine(s)]", "S2: api in ewr 1, iad 2, release v2: healthy [3 machine(s)]", "S3: partner in iad 1, release v1, partner-owned: healthy [1 machine(s)]", "S4: web in iad 1, release v2: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-12T11:11:52Z", "event": "ticket_opened", "t": 0.001}
+{"agent": "naive", "prompt_tokens": 781, "completion_tokens": 16, "ts": "2026-12-12T11:11:53Z", "event": "llm_call", "t": 0.925}
+{"agent": "naive", "tool": "group", "args": {"name": "web"}, "ts": "2026-12-12T11:11:53Z", "event": "tool_call", "t": 0.926}
+{"agent": "naive", "prompt_tokens": 996, "completion_tokens": 17, "ts": "2026-12-12T11:11:54Z", "event": "llm_call", "t": 2.047}
+{"agent": "naive", "tool": "releases", "args": {"group": "web"}, "ts": "2026-12-12T11:11:54Z", "event": "tool_call", "t": 2.048}
+{"agent": "naive", "prompt_tokens": 1140, "completion_tokens": 20, "ts": "2026-12-12T11:11:55Z", "event": "llm_call", "t": 2.752}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000004"}, "ts": "2026-12-12T11:11:55Z", "event": "tool_call", "t": 2.753}
+{"agent": "naive", "prompt_tokens": 1733, "completion_tokens": 20, "ts": "2026-12-12T11:11:55Z", "event": "llm_call", "t": 3.315}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000004"}, "ts": "2026-12-12T11:11:55Z", "event": "tool_call", "t": 3.316}
+{"agent": "naive", "prompt_tokens": 3063, "completion_tokens": 128, "ts": "2026-12-12T11:11:57Z", "event": "llm_call", "t": 4.611}
+{"group": "web", "index": 0, "size": 1, "canary": true, "ts": "2026-12-12T11:11:57Z", "event": "wave", "t": 4.612}
+{"machine": "00000000000004", "action": "rollback_release", "signature": "S1", "to_release": "v1", "executed": true, "verified": true, "undone": false, "reason": "verified: started; http passing (ok)", "seconds": 0.1, "ts": "2026-12-12T11:11:57Z", "event": "action_result", "t": 4.726}
+{"status": "partially_resolved", "rounds": 1, "actions": 1, "sick_after": ["00000000000005", "00000000000007", "00000000000008", "0000000000000a", "0000000000000b"], "ts": "2026-12-12T11:11:58Z", "event": "ticket_done", "t": 5.768}

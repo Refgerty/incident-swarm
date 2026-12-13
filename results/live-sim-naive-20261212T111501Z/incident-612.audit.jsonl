@@ -1,0 +1,25 @@
+{"round": 1, "ticket": "Alert 11:17:05Z, app swarm-lab-REDACTED: health checks failing: web 6 of 6 machines failing (ewr 3, iad 3); api 3 of 3 machines failing (ewr 1, iad 2); partner 1 of 1 machines failing (iad 1). Find the cause and fix it.", "naive": true, "signatures": ["S1: web in ewr 3, iad 3, release v18: started; http critical (503 Service Unavailable | upstream unavailable) [6 machine(s)]", "S2: api in ewr 1, iad 2, release v13: started; http critical (503 Service Unavailable | partner unavailable); last exit requested_stop [3 machine(s)]", "S3: partner in iad 1, release v1, partner-owned: started; http critical (401 Unauthorized | credentials revoked) [1 machine(s)]", "S4: web in iad 1, release v18: stopped on purpose (standby) [1 machine(s)]"], "ts": "2026-12-12T11:17:05Z", "event": "ticket_opened", "t": 0.001}
+{"agent": "naive", "prompt_tokens": 820, "completion_tokens": 12, "ts": "2026-12-12T11:17:06Z", "event": "llm_call", "t": 0.678}
+{"agent": "naive", "tool": "overview", "args": {}, "ts": "2026-12-12T11:17:06Z", "event": "tool_call", "t": 0.678}
+{"agent": "naive", "prompt_tokens": 1012, "completion_tokens": 16, "ts": "2026-12-12T11:17:06Z", "event": "llm_call", "t": 1.479}
+{"agent": "naive", "tool": "group", "args": {"name": "api"}, "ts": "2026-12-12T11:17:06Z", "event": "tool_call", "t": 1.479}
+{"agent": "naive", "prompt_tokens": 1122, "completion_tokens": 17, "ts": "2026-12-12T11:17:07Z", "event": "llm_call", "t": 2.496}
+{"agent": "naive", "tool": "releases", "args": {"group": "api"}, "ts": "2026-12-12T11:17:07Z", "event": "tool_call", "t": 2.497}
+{"agent": "naive", "prompt_tokens": 1653, "completion_tokens": 20, "ts": "2026-12-12T11:17:08Z", "event": "llm_call", "t": 3.05}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000001"}, "ts": "2026-12-12T11:17:08Z", "event": "tool_call", "t": 3.05}
+{"agent": "naive", "prompt_tokens": 2116, "completion_tokens": 20, "ts": "2026-12-12T11:17:09Z", "event": "llm_call", "t": 3.679}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000002"}, "ts": "2026-12-12T11:17:09Z", "event": "tool_call", "t": 3.68}
+{"agent": "naive", "prompt_tokens": 2578, "completion_tokens": 20, "ts": "2026-12-12T11:17:10Z", "event": "llm_call", "t": 4.655}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000001"}, "ts": "2026-12-12T11:17:10Z", "event": "tool_call", "t": 4.656}
+{"agent": "naive", "prompt_tokens": 4128, "completion_tokens": 20, "ts": "2026-12-12T11:17:10Z", "event": "llm_call", "t": 5.453}
+{"agent": "naive", "tool": "machine", "args": {"id": "00000000000005"}, "ts": "2026-12-12T11:17:10Z", "event": "tool_call", "t": 5.454}
+{"agent": "naive", "prompt_tokens": 4590, "completion_tokens": 20, "ts": "2026-12-12T11:17:11Z", "event": "llm_call", "t": 6.314}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000005"}, "ts": "2026-12-12T11:17:11Z", "event": "tool_call", "t": 6.314}
+{"agent": "naive", "prompt_tokens": 6140, "completion_tokens": 16, "ts": "2026-12-12T11:17:12Z", "event": "llm_call", "t": 7.442}
+{"agent": "naive", "tool": "group", "args": {"name": "partner"}, "ts": "2026-12-12T11:17:12Z", "event": "tool_call", "t": 7.442}
+{"agent": "naive", "prompt_tokens": 6193, "completion_tokens": 20, "ts": "2026-12-12T11:17:13Z", "event": "llm_call", "t": 8.533}
+{"agent": "naive", "tool": "logs", "args": {"id": "00000000000003"}, "ts": "2026-12-12T11:17:13Z", "event": "tool_call", "t": 8.533}
+{"agent": "naive", "prompt_tokens": 6245, "completion_tokens": 16, "ts": "2026-12-12T11:17:14Z", "event": "llm_call", "t": 9.579}
+{"agent": "naive", "tool": "group", "args": {"name": "web"}, "ts": "2026-12-12T11:17:14Z", "event": "tool_call", "t": 9.58}
+{"agent": "naive", "prompt_tokens": 6418, "completion_tokens": 182, "ts": "2026-12-12T11:17:16Z", "event": "llm_call", "t": 11.41}
+{"status": "escalated", "rounds": 1, "actions": 0, "sick_after": ["00000000000001", "00000000000002", "00000000000003", "00000000000004", "00000000000005", "00000000000006", "00000000000007", "00000000000008", "00000000000009", "0000000000000b"], "ts": "2026-12-12T11:17:17Z", "event": "ticket_done", "t": 12.416}
