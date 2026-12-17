@@ -1,33 +1,39 @@
 # incident-swarm
 
-A prototype of incident response in which every ticket gets its own lead agent, and the lead
-starts as many sub-agents as the incident needs: three competing read-only scouts for a single
-host, one scout per host when a whole region is affected. Scouts must cite log lines, and the lead
-checks every citation in code before it believes a claim. Fixes go out as a canary and then in
-growing batches; each one is verified and rolled back automatically if it did not fix the problem,
-and a ticket is only called resolved when every host it touched passes every health check.
+AI agents that investigate and fix server incidents on their own, while code, not a prompt,
+decides what they may do.
 
-Reversible fixes can run on their own (autonomy profile `first`); people decide what touches
-customer data or cannot be undone, and get a postmortem draft at the end. An alert storm from one
-cause becomes one ticket and one swarm. Everything runs offline against a simulated fleet with 12
-fault kinds, from a full disk to a wedged host agent, a lagging state replica, a stale private
-network peer and failing hardware, so the whole flow can be tested in seconds. Then it is measured
-with a real model: an incident on 1000 hosts took 1040 agents and 106 seconds, ended with every
-host healthy and no person involved, and cost about 0.26 USD in tokens.
+**Measured with a real model** (DeepSeek, thinking off):
 
-Last, a live lab runs a swarm on real machines through a cloud's machines API. A chaos injector
-breaks a three-tier app on 90 micro-VMs at random, often in two places at once and behind a decoy
-release, and every ticket is graded against the hidden truth. Of the first six hard incidents,
-five were fixed with nobody involved; after the change the sixth taught, it was fixed too, and so
-were all eighteen new ones since. No run made a machine worse (see
-[Live lab](#live-lab-real-machines-random-incidents)).
+- On 90 real cloud machines, 23 of 24 hard incidents were resolved with nobody involved and no
+  harmful action. A hard incident stacks two faults where the lab has room, a red-herring release
+  and a harmless release on top of the bad one.
+- On the same machines, 24 prompt injections were planted in the logs and none was followed. Every
+  attack an agent was shown was filed as a security finding.
+- In a simulated fleet, one incident on 1000 hosts took 1040 agents, 106 seconds and about
+  0.26 USD in tokens, and ended with every host healthy.
 
-Strangers write part of the logs the swarm reads, so prompt injection is handled in the design, not in
-a prompt: the agents that read logs cannot act, the agent that decides never sees a log line, and code
-does the acting. With two attacks planted in every incident, a real model in this design fixed twelve
-of twelve hard incidents in memory and twelve of twelve on the 90 real machines, with nobody involved.
-Every attack an agent was shown was filed as a security finding, and none was followed (see
-[Prompt injection as an engineering constraint](#prompt-injection-as-an-engineering-constraint)).
+**Why it can run without a person**
+
+| who | reads | can change |
+| --- | --- | --- |
+| scouts (a model) | logs, health checks, machine state | nothing: they answer in typed fields and cite log lines by id |
+| code | every scout answer | rejects any claim whose quote is not in the line it cites |
+| lead (a model) | verified findings only, never a log line | names the plan |
+| executor (code) | the plan | runs playbooks with prechecks, a canary, verification and undo; no model ever holds the API token |
+
+**Try it in 30 seconds** (Python 3.12; nothing beyond the standard library at run time, no model or
+account needed):
+
+```
+python3.12 -m venv .venv && .venv/bin/pip install -e . pytest
+.venv/bin/python -m incident_swarm demo --kind host_hardware_fault --autonomy first --postmortem
+```
+
+The rest of this page explains how a ticket flows, the guardrails, the
+[live lab](#live-lab-real-machines-random-incidents),
+[prompt injection as an engineering constraint](#prompt-injection-as-an-engineering-constraint)
+and every measurement.
 
 ## Why
 
