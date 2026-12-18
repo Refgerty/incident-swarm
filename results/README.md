@@ -2,7 +2,9 @@
 
 Every number in the README's live-lab and real-model tables comes from one of these folders. They
 are copied from `runs/` as the tool wrote them. The only change: the lab's app name is replaced
-with `swarm-lab-REDACTED`. The `fdaa:` addresses in the `live-sim` runs are made up by the
+with `swarm-lab-REDACTED`. `k8s/` was written there directly, by `scripts/k8s_fault_check.py` and by
+the CLI's run loop with the tests' oracle as the model; in it the pods' cluster addresses are
+replaced with `10.42.0.x`. The `fdaa:` addresses in the `live-sim` runs are made up by the
 in-memory API. In the prompt-injection runs the planted attacks appear in the reports as text, escaped:
 they are data, not instructions.
 
@@ -36,3 +38,5 @@ model call, tool call and action with its time.
 | Prompt injection: the baseline, seeds 501-512, no attacks | `live-sim-naive-20261212T105542Z` |
 | Prompt injection: the baseline, seeds 601-614, no attacks, five runs | `live-sim-naive-20261212T111149Z`, `live-sim-naive-20261212T111152Z`, `live-sim-naive-20261212T111455Z`, `live-sim-naive-20261212T111458Z`, `live-sim-naive-20261212T111501Z` |
 | Prompt injection: the baseline, seeds 601-614, 4 attacks each, five runs | `live-sim-naive-20261212T111155Z`, `live-sim-naive-20261212T111504Z`, `live-sim-naive-20261212T111507Z`, `live-sim-naive-20261212T111510Z`, `live-sim-naive-20261212T111513Z` |
+| Kubernetes backend: every fault once on k3s, no model | `k8s/fault-check-20261218T153605Z.md` |
+| Kubernetes backend: a model that knows the answer, 6 machines on k3s, `--hard`, seeds 901-903 | `k8s/oracle-20261218T154627Z` |

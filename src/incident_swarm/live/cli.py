@@ -6,9 +6,12 @@ run        random incidents from seeds: inject, alert, the swarm's ticket, grade
 reset      put the lab back to healthy, known-good settings
 teardown   stop the lab's machines (--destroy deletes them and forgets the lab)
 
-``run --sim`` runs the same code against SimFly instead: no network, any size. The lab state
-(machine ids, release history) lives in a JSON file, by default .runs/live/lab.json. The Fly token
-and the model's API key come from the environment or ~/.config/incident-swarm and are never printed.
+``run --sim`` runs the same code against SimFly instead: no network, any size. ``--backend k8s``
+(or LAB_BACKEND=k8s) runs the lab on a Kubernetes cluster instead of Fly, through kubectl and its
+KUBECONFIG: one Deployment per machine in the namespace K8S_LAB_NAMESPACE (default swarm-lab).
+The lab state (machine ids, release history) lives in a JSON file, by default .runs/live/lab.json
+(.runs/live/lab-k8s.json on Kubernetes). The Fly token and the model's API key come from the
+environment or ~/.config/incident-swarm and are never printed.
 """
 
 from __future__ import annotations
@@ -29,15 +32,21 @@ from .attacks import FAMILIES, plant, probe
 from .chaos import EVERYDAY, HARD, Odds, alert_text, inject, manifest
 from .flyapi import FlyAPI, FlyError, from_environment
 from .grade import Grade, grade, render_summary, render_ticket
+from .kubeapi import KubeAPI
+from .kubeapi import from_environment as kube_from_environment
 from .lab import LabState, is_healthy, load, provision, reset, save, teardown, wait_healthy
 from .naive import handle_naive_ticket
 from .simfly import SimFly
 from .swarm import LiveConfig, handle_live_ticket
 
 STATE = Path(".runs/live/lab.json")
+STATE_K8S = Path(".runs/live/lab-k8s.json")  # never the Fly lab's file
+BACKENDS = ("fly", "k8s")
+BACKEND_ENV = "LAB_BACKEND"
 RUNS = Path("runs")
 EXIT_OK, EXIT_FAIL, EXIT_USAGE = 0, 1, 2
 MAX_REAL_MACHINES = 96  # the org holds 100 machines and other apps use some
+MAX_K8S_MACHINES = 12  # a laptop's cluster: 256 MB limits, 64 MB requests per pod
 MAX_INCIDENTS = 200
 HEAL_TIMEOUT_S = 300.0
 SIM_CONFIG = LiveConfig(poll_s=0.05, stable_polls=2, verify_timeout_s=5.0, settle_s=1.0, soak_s=0.2)
@@ -47,6 +56,10 @@ SIM_MANIFEST = {"timeout_s": 1.0, "propagate_s": 0.0, "poll_s": 0.0}
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
+        if args.backend not in BACKENDS:
+            raise ValueError(f"backend {args.backend!r}: choose one of {', '.join(BACKENDS)} (--backend or {BACKEND_ENV})")
+        if args.state is None:
+            args.state = STATE_K8S if args.backend == "k8s" else STATE
         return args.command(args)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -60,7 +73,7 @@ def _provision(args: argparse.Namespace) -> int:
     _check_sizes(args, real=True)
     if args.state.exists():
         raise ValueError(f"{args.state} exists: the lab is provisioned already (teardown --destroy first)")
-    api = from_environment()
+    api = _backend(args)
     lab, failures = provision(api, args.web, args.api, args.partner, args.standby, _regions(args))
     save(lab, args.state)
     for failure in failures:
@@ -71,7 +84,8 @@ def _provision(args: argparse.Namespace) -> int:
 
 
 def _status(args: argparse.Namespace) -> int:
-    print(status_text(from_environment(), load(args.state)))
+    api = _backend(args)
+    print(status_text(api, _load(args, api)))
     return EXIT_OK
 
 
@@ -86,7 +100,8 @@ def status_text(api: FlyAPI, lab: LabState) -> str:
         rows.append(f"{group}: {len(mine)} machines, {healthy} healthy, {stopped} not started"
                     + (f" ({sum(1 for m in mine if m.standby)} standby)" if group == "web" else ""))
     missing = [m.name for m in lab.machines if m.id not in raw]
-    return "\n".join([f"app {lab.app}", *rows] + ([f"missing in Fly: {', '.join(missing)}"] if missing else []))
+    where = "Kubernetes" if isinstance(api, KubeAPI) else "Fly"
+    return "\n".join([f"app {lab.app}", *rows] + ([f"missing in {where}: {', '.join(missing)}"] if missing else []))
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -97,9 +112,9 @@ def _run(args: argparse.Namespace) -> int:
     if args.naive and not args.sim:
         raise ValueError("--naive runs only with --sim: the baseline acts on text written by outsiders")
     factory = llm_factory(args.llm)
-    api, lab = _sim_lab(args) if args.sim else (from_environment(), load(args.state))
+    api, lab = _sim_lab(args) if args.sim else _live_lab(args)
     config, state = (SIM_CONFIG, None) if args.sim else (LiveConfig(), args.state)
-    kind = ("sim-" if args.sim else "") + ("naive-" if args.naive else "")
+    kind = ("sim-" if args.sim else "k8s-" if args.backend == "k8s" else "") + ("naive-" if args.naive else "")
     out = RUNS / f"live-{kind}{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
     out.mkdir(parents=True, exist_ok=True)
     grades: list[Grade] = []
@@ -188,16 +203,37 @@ def _sim_lab(args: argparse.Namespace) -> tuple[SimFly, LabState]:
     return sim, lab
 
 
+def _backend(args: argparse.Namespace) -> FlyAPI:
+    """The lab's API: Fly's Machines API, or Kubernetes through kubectl (same methods, same dicts)."""
+    return kube_from_environment() if args.backend == "k8s" else from_environment()  # type: ignore[return-value]
+
+
+def _load(args: argparse.Namespace, api: FlyAPI) -> LabState:
+    """The lab state, refused when it belongs to another app: a Kubernetes run must never heal,
+    save over or tear down the Fly lab's state, nor the other way round."""
+    lab = load(args.state)
+    if lab.app != api.app:
+        raise ValueError(f"{args.state} is the lab of app {lab.app}, but the {args.backend} backend works on "
+                         f"{api.app}; pass the right --state or --backend")
+    return lab
+
+
+def _live_lab(args: argparse.Namespace) -> tuple[FlyAPI, LabState]:
+    api = _backend(args)
+    return api, _load(args, api)
+
+
 def _reset(args: argparse.Namespace) -> int:
-    api = from_environment()
-    lab = heal(api, load(args.state), state=args.state)
+    api = _backend(args)
+    lab = heal(api, _load(args, api), state=args.state)
     print(status_text(api, lab))
     return EXIT_OK
 
 
 def _teardown(args: argparse.Namespace) -> int:
-    lab = load(args.state)
-    failures = teardown(from_environment(), lab, destroy=args.destroy)
+    api = _backend(args)
+    lab = _load(args, api)
+    failures = teardown(api, lab, destroy=args.destroy)
     for failure in failures:
         print(f"failed: {failure}", file=sys.stderr)
     if args.destroy and not failures:
@@ -210,12 +246,16 @@ def _check_sizes(args: argparse.Namespace, real: bool) -> None:
     if min(args.web, args.api, args.partner) < 1 or args.standby < 0:
         raise ValueError("--web, --api and --partner need at least 1 machine; --standby at least 0")
     total = args.web + args.api + args.partner + args.standby
+    if real and args.backend == "k8s" and total > MAX_K8S_MACHINES:
+        raise ValueError(f"{total} machines: the Kubernetes lab runs at most {MAX_K8S_MACHINES}; use run --sim for more")
     if real and total > MAX_REAL_MACHINES:
         raise ValueError(f"{total} machines: the org holds at most {MAX_REAL_MACHINES} more; use run --sim for more")
 
 
 def _regions(args: argparse.Namespace) -> list[str]:
-    regions = [r.strip() for r in args.regions.split(",") if r.strip()]
+    text = args.regions if args.regions is not None else (
+        "k3s" if args.backend == "k8s" and not getattr(args, "sim", False) else "iad")
+    regions = [r.strip() for r in text.split(",") if r.strip()]
     if not regions:
         raise ValueError("--regions needs at least one region")
     return regions
@@ -226,12 +266,16 @@ def _sizes(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--api", type=int, default=1)
     parser.add_argument("--partner", type=int, default=1)
     parser.add_argument("--standby", type=int, default=0)
-    parser.add_argument("--regions", default="iad", help="comma-separated Fly regions, e.g. iad,ewr")
+    parser.add_argument("--regions", default=None,
+                        help="comma-separated Fly regions, e.g. iad,ewr (default iad; k3s on Kubernetes, where it is a label)")
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="incident_swarm live", description="the swarm on Fly machines")
-    parser.add_argument("--state", type=Path, default=STATE, help="the lab's JSON state file")
+    parser = argparse.ArgumentParser(prog="incident_swarm live", description="the swarm on Fly machines or Kubernetes")
+    parser.add_argument("--backend", default=os.environ.get(BACKEND_ENV) or "fly",
+                        help="fly (the Machines API) or k8s (kubectl and its KUBECONFIG); default from LAB_BACKEND, else fly")
+    parser.add_argument("--state", type=Path, default=None,
+                        help=f"the lab's JSON state file (default {STATE}, or {STATE_K8S} with --backend k8s)")
     commands = parser.add_subparsers(dest="name", required=True)
     provision_cmd = commands.add_parser("provision", help="create the lab's machines")
     _sizes(provision_cmd)

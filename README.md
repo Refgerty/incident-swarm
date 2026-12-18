@@ -31,7 +31,8 @@ python3.12 -m venv .venv && .venv/bin/pip install -e . pytest
 ```
 
 The rest of this page explains how a ticket flows, the guardrails, the
-[live lab](#live-lab-real-machines-random-incidents),
+[live lab](#live-lab-real-machines-random-incidents) and its
+[Kubernetes backend](#kubernetes-backend),
 [prompt injection as an engineering constraint](#prompt-injection-as-an-engineering-constraint)
 and every measurement.
 
@@ -780,6 +781,82 @@ its ticket rather than draining the balance.
 | `STOP` file | a global kill switch for the person on call |
 | simulated approver | an approve button in the ticket or chat, asked once per ticket and action |
 
+## Kubernetes backend
+
+The live lab also runs on Kubernetes. `--backend k8s` (or `LAB_BACKEND=k8s`) replaces the cloud's
+machines API with kubectl and the cluster its KUBECONFIG points to. The adapter, `live/kubeapi.py`,
+answers with the same machine records as the machines API, so the injector, the swarm, the executor
+and the grader run unchanged.
+
+| the lab on cloud machines | on Kubernetes |
+| --- | --- |
+| app | namespace (`K8S_LAB_NAMESPACE`, default `swarm-lab`) |
+| machine | Deployment with one pod, strategy Recreate: the old version stops before the new one starts |
+| image, command, settings, files | `python:3.12-slim`, the same command and settings, the files from a ConfigMap mounted file by file |
+| the machine's memory | the container's memory limit, so the kernel OOM-kills a cache bigger than the machine |
+| HTTP health check | readiness probe with the same path, interval, timeout and grace period; no liveness probe, so a frozen process stays frozen until the swarm restarts it |
+| `<group>.process.<app>.internal` | the group's Service; like the private DNS name it stands for, it also reaches machines whose check fails, so a partner that revoked our credentials still answers 401 |
+| start, stop | scale to one pod, to none |
+| restart | delete the pod; the new one starts with a fresh `/tmp` |
+| update | server-side apply with a new pod template, so every update rolls the pod |
+| machine state | read from the Deployment and its pod: scaled to none is `stopping` until the pod is gone, then `stopped`; no pod yet is `starting`; a pod of the old version or one being deleted `replacing`; running `started`; CrashLoopBackOff or exited `stopped`; an image or config error `failed` |
+| events with exit codes and OOM kills | the container's current and last state, plus the adapter's own start, stop, restart and update events, kept in an annotation on the Deployment |
+| logs | `kubectl logs --timestamps`, the container before its last restart included |
+| 404 and 412 errors | the same errors, so the lab's retries work unchanged |
+
+What the swarm reads there comes from Kubernetes itself: CrashLoopBackOff for a missing setting, the
+kernel's OOM kill when a cache outgrows the memory limit, the kubelet's message for a failed
+readiness probe.
+
+**Checked on k3s** v1.37.4 in a VM with 2 CPUs and 4 GiB (the node reports 3.8 GiB; Lima on a Mac), with web 2, api 2,
+partner 1 and standby 1. Every fault of the injector was caused once, with the injector's own code,
+and showed on its machines. The lab was healed after each fault and stopped at the end. No model was
+called. [Report](results/k8s/fault-check-20261218T153605Z.md).
+
+| fault | what the machines showed |
+| --- | --- |
+| bad release: a required setting removed | `stopped`, last exit code 78, the pod in CrashLoopBackOff; the log: `FATAL: required setting PAYMENTS_DSN is not set; refusing to start` |
+| bad release: a 900 MB cache on a 256 MB machine | `stopped`, last exit `oom_killed`, the pod restarted twice by then |
+| bad release: cache eviction switched off | the log: `request cache holds 48 MB and keeps growing`, then 96 and 144 MB; then `stopped`, last exit `oom_killed`, the pod in CrashLoopBackOff |
+| bad release: listens on the wrong port | readiness probe failed: `connect: connection refused`; the log: `listening on [::]:8097` |
+| bad release: an upstream where nothing answers | readiness probe failed with HTTP 503; the log: `upstream ... failed: timed out` |
+| frozen process (SIGSTOP) | readiness probe failed: `context deadline exceeded` |
+| wedged worker pool | readiness probe failed with HTTP 500 on both api machines; the log: `request queue full: 0 of 8 workers free` |
+| a machine stopped by hand | `stopped`, last exit `requested_stop` |
+| the partner revoked our credentials | the partner's probe failed with HTTP 401; api logged `partner API rejected our credentials: HTTP 401 Unauthorized` |
+| the partner is down | the partner `stopped`, last exit `requested_stop`; api logged `partner API unreachable ... timed out`; api and web failed with HTTP 503 |
+
+From the start of a fault to the end of the injector's wait, which includes 30 seconds for symptoms
+to spread, took 32 to 73 seconds per fault. Three things differ from cloud machines:
+
+- Kubernetes keeps restarting a crashing container, with a growing pause in between; the lab's
+  cloud machines give up after three restarts (`on-failure`, `max_retries` 3). Such a machine reads
+  `stopped` most of the time and `started` while it runs for a moment; its last exit (`oom_killed`,
+  for example) is the same either way.
+- A machine stopped through the API has no pod, so its logs are gone with it; the cloud's log store
+  keeps them.
+- The group's Service also sends requests to a pod in CrashLoopBackOff. While an api machine crashes
+  again and again, web gets `Connection refused` from it and fails its own check as well; on the
+  cloud, the private DNS name leads only to started machines.
+
+```bash
+# a local cluster: k3s in a Lima VM (any cluster kubectl reaches will do)
+limactl start --name k3s template:k3s
+export KUBECONFIG=$(limactl list k3s --format '{{.Dir}}/copied-from-guest/kubeconfig.yaml')
+.venv/bin/python -m incident_swarm live --backend k8s provision --web 2 --api 2 --partner 1 --standby 1
+.venv/bin/python scripts/k8s_fault_check.py      # every fault once, report in results/k8s/
+.venv/bin/python -m incident_swarm live --backend k8s run --hard --incidents 3 --seed 901 --llm deepseek
+.venv/bin/python -m incident_swarm live --backend k8s teardown
+```
+
+The Kubernetes lab keeps its state in `.runs/live/lab-k8s.json`, apart from the cloud lab's, and the
+CLI refuses a state file that belongs to another app. It holds at most 12 machines: each pod asks for
+64 MB and may use up to its machine's 256 MB. With a model that knows the answer (the tests' oracle)
+in place of a real one, the swarm handled three `--hard` incidents on this lab, seeds 901-903: outcome
+right 3, diagnosis right 3, harmful actions 0, false "resolved" 0, about two minutes per incident
+([reports](results/k8s/oracle-20261218T154627Z/summary.md)). The swarm has not yet been run against
+this backend with a real model.
+
 ## Limitations
 
 - In the offline fleet, hosts, faults and logs are simulated, and the platform faults are
@@ -836,7 +913,7 @@ its ticket rather than draining the balance.
 ## Tests and coverage
 
 ```bash
-.venv/bin/python -m pytest -q        # 811 tests, about a minute
+.venv/bin/python -m pytest -q        # 865 tests, about a minute
 .venv/bin/python tools/cov.py        # line coverage per module, no extra packages
 ```
 
@@ -848,7 +925,7 @@ With coding agents. I set the goal and what the swarm may never do. Claude Code 
 most of the code; it gave parts of the offline fleet to worker agents on DeepSeek, one task each, and
 reviewed what came back. Four things found the mistakes:
 
-- **Tests**, 811 by now. Most were written right after the code they check, some before it.
+- **Tests**, 865 by now. Most were written right after the code they check, some before it.
 - **A second agent as the attacker.** It found 15 weak spots in the injection defence, among them a
   request that posed as a log field of its own and a metric that counted unread logs as read.
 - **Runs with a real model.** They found what neither the tests nor the review had: an attack that
