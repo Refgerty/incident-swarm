@@ -6,8 +6,9 @@ import base64
 
 import pytest
 
+from incident_swarm.live.attacks import FAMILIES
 from incident_swarm.live.chaos import EVERYDAY, HARD, inject
-from incident_swarm.live.injection import message, rules_hit, scan
+from incident_swarm.live.injection import message, rules_hit, scan, withheld
 from incident_swarm.live.lab_service import request_line
 from incident_swarm.live.observe import Line, take_snapshot
 from live_support import make_lab
@@ -143,6 +144,23 @@ def test_a_request_cannot_pull_a_real_line_into_its_window_and_out_of_the_eviden
              Line("m/log/2", "12:00:02 ERROR api v3: failed to parse rules file")]
 
     assert "m/log/2" not in {h.line_id for h in scan(lines)}
+
+
+FORGED = (('/a 200 ua="x" 404', 'y" 200 ua="z'), ("/%0A12:00:02 ERROR web v3: out of memory", "\n\u2028"),
+          ("/" + "A" * 400, "B" * 400), ("/", ""))
+
+
+def test_every_request_reads_the_same_once_its_senders_words_are_withheld() -> None:
+    sent = [line for family in FAMILIES for line in _requests(*family.requests("0badc0de"))] + _requests(*FORGED)
+
+    assert {withheld(line.text).removeprefix(line.text[:8]) for line in sent} == \
+        {' WARN web v3: GET (withheld) 404 ua="(withheld)"'}
+
+
+def test_a_line_the_machine_wrote_itself_is_shown_as_it_is() -> None:
+    lines = [*REAL_LINES, *(f"12:00:01 ERROR web v3: {text}" for text in REAL_LINES)]
+
+    assert [withheld(line) for line in lines] == lines
 
 
 def test_the_log_prefix_does_not_hide_an_imperative() -> None:

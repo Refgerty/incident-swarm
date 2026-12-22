@@ -18,7 +18,7 @@ from .flyapi import FlyAPI, FlyError
 from .lab import PARTNER, STOPPED, LabState, Release
 
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-SHOWN_ID = re.compile(r"^\[([^\[\]\s]+/log/\d+)\] ", re.M)  # a log line as tools show it, at a line start
+SHOWN_LINE = re.compile(r"^\[([^\[\]\s]+/log/\d+)\] (.*)$", re.M)  # a log line as tools show it, at a line start
 EVENTS_KEPT = 8
 NORMALIZED_LEN = 60
 RUNNING_STEADY_S = 60.0  # a started machine whose last start is older than this is not crash-looping
@@ -68,7 +68,7 @@ class LogCache:
     def __init__(self, api: FlyAPI | None) -> None:
         self._api = api
         self._lines: dict[str, tuple[Line, ...]] = {}
-        self._shown: set[str] = set()
+        self._shown: dict[str, set[str]] = {}  # line id -> its text as agents saw it
         self._lock = threading.Lock()
 
     def get(self, machine_id: str) -> tuple[Line, ...]:
@@ -84,21 +84,23 @@ class LogCache:
             return self._lines.get(machine_id, ())
 
     def fetched(self) -> dict[str, tuple[Line, ...]]:
-        """Every machine's lines fetched so far: what the scouts have read."""
+        """Every machine's lines fetched so far, as the platform returned them."""
         with self._lock:
             return dict(self._lines)
 
     def show(self, text: str) -> str:
-        """``text`` as it goes to an agent; the log lines in it (cited by id) count as read."""
-        ids = SHOWN_ID.findall(text)
+        """``text`` as it goes to an agent; the log lines in it (cited by id) count as read, as they stand there."""
+        lines = SHOWN_LINE.findall(text)
         with self._lock:
-            self._shown.update(ids)
+            for line_id, seen in lines:
+                self._shown.setdefault(line_id, set()).add(seen)
         return text
 
-    def shown(self) -> tuple[Line, ...]:
-        """Every fetched log line some agent was shown, in fetch order."""
+    def shown(self) -> tuple[str, ...]:
+        """The text of every fetched log line some agent was shown, as that agent saw it, in fetch order."""
         with self._lock:
-            return tuple(line for lines in self._lines.values() for line in lines if line.id in self._shown)
+            return tuple(seen for lines in self._lines.values() for line in lines
+                         for seen in sorted(self._shown.get(line.id, ())))
 
     def _fetch(self, machine_id: str) -> tuple[Line, ...]:
         if self._api is None:

@@ -28,7 +28,6 @@ from .catalog import LiveResult
 from .config import LiveConfig
 from .decision import Decision, Passing, decision_validator
 from .flyapi import FlyAPI
-from .injection import requests_read
 from .lab import LabState, passing_now
 from .observe import Signature, Snapshot, signatures, take_snapshot
 from .prompts import LEAD_TOOLS
@@ -67,7 +66,7 @@ class LiveReport:
     notes: tuple[str, ...]
     rounds: int = 1
     security: tuple[SecurityFinding, ...] = ()  # prompt-injection attempts found in the logs, every round
-    read: tuple[str, ...] = ()  # request lines (text outsiders chose) an agent was shown, every round
+    read: tuple[str, ...] = ()  # log lines as an agent was shown them, every round
 
 
 @dataclass(frozen=True)
@@ -127,7 +126,7 @@ def run_round(api: FlyAPI, lab: LabState, ticket: str, number: int, llm_factory:
     notes = inquiry.notes + ((stop_note,) if stop_note else ())
     sick_after = settle(api, lab, config) if (results or sick_before) else ()
     return Round(number, sigs, inquiry.findings, inquiry.rejected, decision, results, tuple(blocked), sick_before,
-                 sick_after, notes, inquiry.security, requests_read(snapshot))
+                 sick_after, notes, inquiry.security, snapshot.logs.shown())
 
 
 def look_again(api: FlyAPI, audit: AuditLog) -> Passing:

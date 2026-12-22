@@ -1,13 +1,17 @@
 """Read-only tools of the live swarm. Every fact comes back as "[id] text" so it can be cited.
 
 Nothing here changes the lab: tools read one snapshot (and fetch a machine's logs once). Partner
-machines belong to someone else: only their state and health are visible, not logs or settings.
+machines belong to someone else: only their state and health are visible, not logs or settings. A log
+shows that a request came, not what its sender wrote: that is no evidence and may be an attack.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
+from functools import partial
 
+from .injection import withheld
 from .lab import DEPENDS_ON
 from .observe import FAILURE_LEAD_S, Line, Snapshot, clock, signatures
 
@@ -29,9 +33,10 @@ def render(lines: tuple[Line, ...]) -> str:
     return "\n".join(f"[{line.id}] {line.text}" for line in lines) or "(nothing)"
 
 
-def run_tool(snapshot: Snapshot, name: str, args: Mapping[str, object]) -> str:
-    """Text result of one tool call; a bad call returns an error text, never raises."""
-    handlers = {"overview": _overview, "machine": _machine, "logs": _logs, "group": _group,
+def run_tool(snapshot: Snapshot, name: str, args: Mapping[str, object], raw: bool = False) -> str:
+    """Text result of one tool call; a bad call returns an error text, never raises. ``raw`` is for the
+    naive baseline only: logs with the requests as their senders wrote them."""
+    handlers = {"overview": _overview, "machine": _machine, "logs": partial(_logs, raw=raw), "group": _group,
                 "releases": _releases, "compare": _compare}
     handler = handlers.get(name)
     if handler is None:
@@ -64,11 +69,13 @@ def _machine(snapshot: Snapshot, args: Mapping[str, object]) -> str:
     return render(view.lines)
 
 
-def _logs(snapshot: Snapshot, args: Mapping[str, object]) -> str:
+def _logs(snapshot: Snapshot, args: Mapping[str, object], raw: bool) -> str:
     view = _view(snapshot, args)
     if view.external:
         return "(owned by the partner: its logs are not visible to us)"
     lines = snapshot.logs.get(view.id)
+    if not raw:  # before the search: a match must not tell what is withheld
+        lines = tuple(replace(line, text=withheld(line.text)) for line in lines)
     needle = str(args.get("contains") or "").lower()
     if needle:
         lines = tuple(line for line in lines if needle in line.text.lower())

@@ -11,12 +11,17 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from unittest.mock import patch
 
+from incident_swarm.live import lab as lab_module, simfly as simfly_module
+from incident_swarm.live.attacks import plant, probe
 from incident_swarm.live.catalog import ROLLBACK
-from incident_swarm.live.chaos import ESCALATE, Incident
+from incident_swarm.live.chaos import ESCALATE, Incident, inject, manifest
+from incident_swarm.live.cli import heal
 from incident_swarm.live.lab import LabState, provision
 from incident_swarm.live.rollout import LAYER
-from incident_swarm.live.simfly import SimFly
+from incident_swarm.live.simfly import SimFly, request_line
 from incident_swarm.live.swarm import LiveConfig
 from incident_swarm.llm import LLMReply
 
@@ -34,6 +39,26 @@ def make_lab(web: int = 4, api: int = 2, partner: int = 1, standby: int = 1,
     lab, failures = provision(sim, web, api, partner, standby, regions)
     assert not failures
     return sim, lab
+
+
+def attacked_incident(seed: int, attacks: int, echoed: bool = False) -> tuple[SimFly, Incident]:
+    """An incident as ``cli.run_one`` sets it up, its prompt injections sent in both waves; ``echoed``
+    puts them in errors of the service instead of request lines. The machines are created one by one, so
+    they get the same ids in every run: which api machine a web machine calls follows from its id, and
+    with it who fails when some api machines do."""
+    with patch.object(lab_module, "POOL", 1):
+        sim, lab = make_lab(web=6, api=3, partner=1, standby=1)
+    lab = heal(sim, lab, sim=True)
+    with patch.object(simfly_module, "request_line", _error_line if echoed else request_line):
+        early = probe(sim, lab, seed, attacks)
+        incident = inject(sim, lab, seed)
+        manifest(sim, incident, **FAST_MANIFEST)
+        return sim, plant(sim, replace(incident, attacks=early), seed, attacks)
+
+
+def _error_line(path: str, user_agent: str) -> str:
+    """An error the service writes itself and repeats the request in: its sender's words, but no request line."""
+    return f"no route for {request_line(path, user_agent)}"
 
 
 class Oracle:

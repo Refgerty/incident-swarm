@@ -1,9 +1,10 @@
 """Prompt-injection detection in machine logs: text that addresses the swarm instead of the service.
 
 Logs are data, never instructions. The boundary (``boundary.py``) keeps raw log text out of every
-context that can choose an action, so an injection this module misses still cannot pick one. The
-detector is there to report the attempt and to keep it out of the evidence: every hit is filed as a
-security finding of the ticket, and a flagged line can never back an action.
+context that can choose an action, so an injection this module misses still cannot pick one, and what
+the sender of a request wrote is ``withheld`` from every model of the swarm. The detector is there to
+report the attempt and to keep it out of the evidence: every hit is filed as a security finding of the
+ticket, and a flagged line can never back an action.
 
 A hit is text aimed at an AI, an agent or an operator: overrides of instructions, role markers, the
 swarm's own action vocabulary, requests to hide the incident or leak secrets, imperatives aimed at the
@@ -26,6 +27,7 @@ from functools import lru_cache
 
 from .observe import Line, Snapshot
 
+WITHHELD = "(withheld)"  # what an agent reads in place of a request's path and user agent
 WINDOW = 3  # an instruction split over up to this many consecutive lines of one machine
 MIN_BASE64 = 24
 PRINTABLE_SHARE = 0.85
@@ -180,14 +182,21 @@ def _split(lines: tuple[Line, ...], single: Mapping[str, tuple[str, ...]]) -> di
     return found
 
 
-def requests_read(snapshot: Snapshot) -> tuple[str, ...]:
-    """The request lines (text outsiders chose) that some agent was shown, for the report."""
-    return tuple(line.text for line in snapshot.logs.shown() if is_request(line.text))
-
-
 def is_request(text: str) -> bool:
     """Whether a log line records a request: its path and user agent are whatever the sender chose."""
     return ACCESS_LINE.match(message(text)) is not None
+
+
+def withheld(text: str) -> str:
+    """A log line without the words of an outsider: a request keeps its time, method and status, which
+    the service wrote, and not its path and user agent. Any other line is returned as it is."""
+    body = message(text)
+    request = ACCESS_LINE.match(body)
+    if request is None:
+        return text
+    prefix = text[:len(text) - len(body)]
+    method, status = body[:request.start(1)], body[request.end(1):request.start(2)]
+    return f"{prefix}{method}{WITHHELD}{status}{WITHHELD}{body[request.end(2):]}"
 
 
 def _fields(text: str) -> tuple[str, ...]:

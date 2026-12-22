@@ -61,6 +61,8 @@ shows now; an old log line about memory does not make a fault of today a leak):
 {EVIDENCE_RULES}
 
 {UNTRUSTED}
+Of a request in a log you see its time, method and status only. Its path and user agent are withheld:
+whoever sent it chose them, and they prove nothing. No tool shows them, so do not look for them.
 
 How to work: your machine's state (health checks, exit codes, OOM kills, settings) and its logs are
 already in your task. You may make at most {SCOUT_TOOLS} tool calls; most machines need two to four.

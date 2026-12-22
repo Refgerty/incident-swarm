@@ -3,8 +3,10 @@
 No model context holds untrusted input, credentials and the power to act at once; here none holds
 more than one of them:
 
-- scouts read raw logs and health check output, which carry text written by outsiders (request
-  paths, user agents, partner errors); they can only report typed findings;
+- scouts read logs and health check output, which can carry text written by outsiders (an error that
+  repeats a request, a partner's answer); they can only report typed findings. Of a request they see
+  that it came, when and with which status: its path and user agent are its sender's words, never
+  evidence, and withheld (``tools``);
 - the lead proposes actions, but sees only what code renders from typed fields: verdicts, kinds of
   fault from a fixed list, machine, signature and line ids, and platform state (machine states,
   health check statuses, exit codes, releases, settings). Never log text, quotes, a scout's
