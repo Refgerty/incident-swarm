@@ -931,10 +931,10 @@ The machine's id has to be there twice: as a label of the alert (any name), and 
 
 **Checked so far:** the whole way, from the alert to the annotation, on the simulated platform, against a
 small local server that answers like Grafana and Loki, with the tests' oracle in place of a model. The
-reading half also against the public Grafana at play.grafana.org on 2026-12-23: 33 alerts and 560 log lines from 25 pods, read
-with this client. It paid off: asked for active alerts only, Grafana also listed four that were
-`unprocessed`, so the swarm checks the state itself. **Not done yet:** a run against a Grafana and a
-Loki of my own.
+reading half also against the public Grafana at play.grafana.org on 2026-12-23: 33 alerts and 560 log
+lines from 25 pods, read with this client. It paid off: Grafana's list also holds alerts that are still
+`unprocessed`, and no query parameter leaves them out, so the swarm checks the state of each one itself.
+**Not done yet:** a run against a Grafana and a Loki of my own.
 
 ## Limitations
 
