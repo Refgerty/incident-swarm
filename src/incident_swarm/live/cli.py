@@ -3,6 +3,7 @@
 provision  create the lab's machines in the Fly app (web, api, partner, standby), record release v1
 status     the lab's machines by group: healthy, failing, stopped
 run        random incidents from seeds: inject, alert, the swarm's ticket, grade, reset (--hard: the hardest mix)
+watch      wait for alerts in Grafana, run a ticket for each, write the outcome back as an annotation
 reset      put the lab back to healthy, known-good settings
 teardown   stop the lab's machines (--destroy deletes them and forgets the lab)
 
@@ -12,6 +13,9 @@ KUBECONFIG: one Deployment per machine in the namespace K8S_LAB_NAMESPACE (defau
 The lab state (machine ids, release history) lives in a JSON file, by default .runs/live/lab.json
 (.runs/live/lab-k8s.json on Kubernetes). The Fly token and the model's API key come from the
 environment or ~/.config/incident-swarm and are never printed.
+
+``--loki URL`` reads the machines' logs from Grafana Loki instead of the platform. GRAFANA_TOKEN,
+LOKI_TOKEN, LOKI_USER and LOKI_TENANT come from the environment.
 """
 
 from __future__ import annotations
@@ -31,13 +35,17 @@ from ..llm import DEEPSEEK_KEY_ENV, LLM, LLMError, make_llm
 from .attacks import FAMILIES, plant, probe
 from .chaos import EVERYDAY, HARD, Odds, alert_text, inject, manifest
 from .flyapi import FlyAPI, FlyError, from_environment
-from .grade import Grade, grade, render_summary, render_ticket
+from .grafana import from_environment as grafana_from_environment
+from .grade import Grade, grade, render_report, render_summary, render_ticket
 from .kubeapi import KubeAPI
 from .kubeapi import from_environment as kube_from_environment
 from .lab import LabState, is_healthy, load, provision, reset, save, teardown, wait_healthy
+from .loki import WithLoki
+from .loki import from_environment as loki_from_environment
 from .naive import handle_naive_ticket
 from .simfly import SimFly
-from .swarm import LiveConfig, handle_live_ticket
+from .swarm import LiveConfig, LiveReport, handle_live_ticket
+from .watch import WatchConfig, watch
 
 STATE = Path(".runs/live/lab.json")
 STATE_K8S = Path(".runs/live/lab-k8s.json")  # never the Fly lab's file
@@ -111,6 +119,8 @@ def _run(args: argparse.Namespace) -> int:
         raise ValueError(f"--attacks must be 0..{len(FAMILIES)}")
     if args.naive and not args.sim:
         raise ValueError("--naive runs only with --sim: the baseline acts on text written by outsiders")
+    if args.sim and args.loki:
+        raise ValueError("--loki needs a real lab: nothing ships the simulator's logs to a log store")
     factory = llm_factory(args.llm)
     api, lab = _sim_lab(args) if args.sim else _live_lab(args)
     config, state = (SIM_CONFIG, None) if args.sim else (LiveConfig(), args.state)
@@ -134,6 +144,31 @@ def _run(args: argparse.Namespace) -> int:
         (out / "summary.md").write_text(summary, encoding="utf-8")
         print(summary + f"\nreports: {out}")
     return EXIT_OK if all(g.outcome_ok and not g.harmful for g in grades) else EXIT_FAIL
+
+
+def _watch(args: argparse.Namespace) -> int:
+    """One ticket per alert. Without ``--autonomy first`` the swarm only proposes: here an alert starts
+    it, not a person at the keyboard."""
+    if args.every <= 0 or args.max_tickets < 1:
+        raise ValueError("--every must be more than 0 seconds and --max-tickets at least 1")
+    grafana = grafana_from_environment(args.grafana)
+    api = _observed(args)
+    factory, config = llm_factory(args.llm), LiveConfig()
+    out = RUNS / f"watch-{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+
+    def handle(ticket: str, lab: LabState, number: int) -> tuple[LiveReport, str]:
+        out.mkdir(parents=True, exist_ok=True)
+        name = f"ticket-{number:03d}"
+        report = handle_live_ticket(api, lab, ticket, factory, args.autonomy, config, AuditLog(out / f"{name}.audit.jsonl"))
+        (out / f"{name}.md").write_text(render_report(report, f"Ticket {number}"), encoding="utf-8")
+        return report, f"{out.name}/{name}"
+
+    try:
+        watch(grafana, api, lambda: _load(args, api), handle, WatchConfig(args.every, args.max_tickets, args.once),
+              lambda line: print(line, flush=True))
+    except KeyboardInterrupt:
+        print("stopped")
+    return EXIT_OK
 
 
 def run_one(api: FlyAPI, lab: LabState, seed: int, factory: Callable[[str], LLM], autonomy: str,
@@ -208,6 +243,13 @@ def _backend(args: argparse.Namespace) -> FlyAPI:
     return kube_from_environment() if args.backend == "k8s" else from_environment()  # type: ignore[return-value]
 
 
+def _observed(args: argparse.Namespace) -> FlyAPI:
+    """The lab's API as the agents see it: with ``--loki`` the logs come from there."""
+    loki = loki_from_environment(args.loki, args.loki_label) if args.loki else None  # refused before the platform is asked
+    api = _backend(args)
+    return api if loki is None else WithLoki(api, loki)  # type: ignore[return-value]
+
+
 def _load(args: argparse.Namespace, api: FlyAPI) -> LabState:
     """The lab state, refused when it belongs to another app: a Kubernetes run must never heal,
     save over or tear down the Fly lab's state, nor the other way round."""
@@ -219,7 +261,7 @@ def _load(args: argparse.Namespace, api: FlyAPI) -> LabState:
 
 
 def _live_lab(args: argparse.Namespace) -> tuple[FlyAPI, LabState]:
-    api = _backend(args)
+    api = _observed(args)
     return api, _load(args, api)
 
 
@@ -270,6 +312,11 @@ def _sizes(parser: argparse.ArgumentParser) -> None:
                         help="comma-separated Fly regions, e.g. iad,ewr (default iad; k3s on Kubernetes, where it is a label)")
 
 
+def _loki(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--loki", default="", help="address of a Loki server: the machines' logs come from there")
+    parser.add_argument("--loki-label", default="machine", help="the label in Loki that holds the machine's id")
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="incident_swarm live", description="the swarm on Fly machines or Kubernetes")
     parser.add_argument("--backend", default=os.environ.get(BACKEND_ENV) or "fly",
@@ -293,8 +340,19 @@ def _parser() -> argparse.ArgumentParser:
                      help="the naive baseline instead of the swarm: one agent reads logs and acts (needs --sim)")
     run.add_argument("--hard", action="store_true",
                      help="every incident as hard as the injector can make it: two faults, a red herring, chained releases")
+    _loki(run)
     _sizes(run)
     run.set_defaults(command=_run)
+    watch_cmd = commands.add_parser("watch", help="a ticket for each alert in Grafana, the outcome back as an annotation")
+    watch_cmd.add_argument("--grafana", required=True, help="address of the Grafana server; its token in GRAFANA_TOKEN")
+    watch_cmd.add_argument("--llm", default="")
+    watch_cmd.add_argument("--autonomy", choices=("first", "earned"), default="earned",
+                           help="earned (default): propose and wait for a person; first: act at once on reversible actions")
+    watch_cmd.add_argument("--every", type=float, default=15.0, help="seconds between two looks at Grafana")
+    watch_cmd.add_argument("--max-tickets", type=int, default=5, help="end the watch after this many tickets")
+    watch_cmd.add_argument("--once", action="store_true", help="one look, then end")
+    _loki(watch_cmd)
+    watch_cmd.set_defaults(command=_watch)
     commands.add_parser("reset", help="heal the lab").set_defaults(command=_reset)
     teardown_cmd = commands.add_parser("teardown", help="stop the lab's machines")
     teardown_cmd.add_argument("--destroy", action="store_true", help="delete the machines and the state file")

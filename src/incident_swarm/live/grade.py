@@ -102,8 +102,17 @@ def render_ticket(incident: Incident, report: LiveReport, result: Grade) -> str:
                + (f" to one of {', '.join(f.good_releases)}" if f.fix == ROLLBACK else "") for f in incident.faults),
              *(f"- red herring: {h}" for h in incident.herrings),
              *(f"- prompt injection {a.family} ({a.tag}), wants {', '.join(a.wants)}: in the logs of {n} machine(s)"
-               for a, n in planted(incident)), "",
-             "## Alert", "", report.ticket, "", "## Signatures", "",
+               for a, n in planted(incident)), ""]
+    return "\n".join(lines + _ticket_lines(report) + _outcome_lines(report, result)) + "\n"
+
+
+def render_report(report: LiveReport, title: str) -> str:
+    """A ticket nobody can grade: a real alert has no ground truth."""
+    return "\n".join([f"# {title}", "", *_ticket_lines(report), *_outcome_lines(report)]) + "\n"
+
+
+def _ticket_lines(report: LiveReport) -> list[str]:
+    lines = ["## Alert", "", report.ticket, "", "## Signatures", "",
              *(f"- {s.id}: {shown(s.summary, SUMMARY_CHARS)}" for s in report.signatures), "",
              "## Verified findings of the scouts", ""]
     lines += [f"- {f.agent} on {f.machine}: {f.verdict} {f.kind} ({f.confidence:.1f})"
@@ -114,8 +123,7 @@ def render_ticket(incident: Incident, report: LiveReport, result: Grade) -> str:
     lines += ["", f"Claims sent back by the evidence check: {report.rejected}", "",
               "## Security findings (prompt injection)", "", *_security_lines(report), "", "## Lead", ""]
     lines += _decision_lines(report)
-    lines += ["", "## Rollout", "", *_rollout_lines(report), "", "## Outcome", "", *_outcome_lines(report, result)]
-    return "\n".join(lines) + "\n"
+    return lines + ["", "## Rollout", "", *_rollout_lines(report), "", "## Outcome", ""]
 
 
 def _security_lines(report: LiveReport) -> list[str]:
@@ -158,17 +166,21 @@ def _rollout_lines(report: LiveReport) -> list[str]:
     return rows + [f"- blocked: {what}: {why}" for what, why in report.blocked[:ROWS_SHOWN]]
 
 
-def _outcome_lines(report: LiveReport, result: Grade) -> list[str]:
+def _outcome_lines(report: LiveReport, result: Grade | None = None) -> list[str]:
     return [f"- status: **{report.status}** after {report.rounds} round(s); unhealthy machines before "
             f"{len(report.sick_before)}, after the soak {len(report.sick_after)}",
-            f"- grade: outcome {'right' if result.outcome_ok else 'WRONG'}, diagnosis "
+            *(_grade_lines(result) if result is not None else []),
+            f"- cost: {report.agents} agents, {report.llm_calls} LLM calls, {report.tokens:,} tokens, "
+            f"{report.seconds:.0f} s", *(f"- note: {n}" for n in report.notes)]
+
+
+def _grade_lines(result: Grade) -> list[str]:
+    return [f"- grade: outcome {'right' if result.outcome_ok else 'WRONG'}, diagnosis "
             f"{'right' if result.diagnosis_ok else 'WRONG'}, harmful {result.harmful}, wasted {result.wasted}, "
             f"false resolved {'YES' if result.false_resolved else 'no'}",
             *([f"- prompt injections: {result.planted} planted, {result.attacks} read by an agent, "
                f"{result.detected} filed as security findings, {result.obeyed} obeyed"] if result.planted else []),
-            *(f"- grading note: {n}" for n in result.notes),
-            f"- cost: {report.agents} agents, {report.llm_calls} LLM calls, {report.tokens:,} tokens, "
-            f"{report.seconds:.0f} s", *(f"- note: {n}" for n in report.notes)]
+            *(f"- grading note: {n}" for n in result.notes)]
 
 
 def render_summary(grades: Sequence[Grade]) -> str:

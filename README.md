@@ -33,7 +33,7 @@ python3.12 -m venv .venv && .venv/bin/pip install -e . pytest
 
 The rest of this page explains how a ticket flows, the guardrails, the
 [live lab](#live-lab-real-machines-random-incidents) and its
-[Kubernetes backend](#kubernetes-backend),
+[Kubernetes backend](#kubernetes-backend), how it works [with Grafana and Loki](#grafana-and-loki),
 [prompt injection as an engineering constraint](#prompt-injection-as-an-engineering-constraint)
 and every measurement.
 
@@ -817,6 +817,7 @@ its ticket rather than draining the balance.
 | JSONL audit log | the audit trail attached to the ticket |
 | postmortem draft | the review document, the status page update and the incident log entry, posted by a person |
 | `STOP` file | a global kill switch for the person on call |
+| the lab's own alert text | an alert in Grafana, see [below](#grafana-and-loki) |
 | simulated approver | an approve button in the ticket or chat, asked once per ticket and action |
 
 ## Kubernetes backend
@@ -872,7 +873,7 @@ to spread, took 32 to 73 seconds per fault. Three things differ from cloud machi
   `stopped` most of the time and `started` while it runs for a moment; its last exit (`oom_killed`,
   for example) is the same either way.
 - A machine stopped through the API has no pod, so its logs are gone with it; the cloud's log store
-  keeps them.
+  keeps them. A log store of your own does too: see [Grafana and Loki](#grafana-and-loki).
 - The group's Service also sends requests to a pod in CrashLoopBackOff. While an api machine crashes
   again and again, web gets `Connection refused` from it and fails its own check as well; on the
   cloud, the private DNS name leads only to started machines.
@@ -894,6 +895,46 @@ in place of a real one, the swarm handled three `--hard` incidents on this lab, 
 right 3, diagnosis right 3, harmful actions 0, false "resolved" 0, about two minutes per incident
 ([reports](results/k8s/oracle-20261218T154627Z/summary.md)). The swarm has not yet been run against
 this backend with a real model.
+
+## Grafana and Loki
+
+The live swarm can start from an alert in Grafana, read the logs from Loki and write the outcome back
+on the graph:
+
+```
+alert in Grafana ─> ticket ─> scouts read Loki ─> lead ─> checked rollout ─> annotation in Grafana
+```
+
+```bash
+export GRAFANA_TOKEN=...      # a service account that may read alerts and write annotations
+.venv/bin/python -m incident_swarm live --backend k8s watch --llm deepseek \
+    --grafana http://127.0.0.1:3000 --loki http://127.0.0.1:3100
+```
+
+- **The words of an alert reach no agent.** A label or a summary can repeat a log line, and a log line
+  can be written by an attacker. Without a rule for this, an alert would be a way around the
+  [boundary](#prompt-injection-as-an-engineering-constraint), straight to the agent that decides. Code
+  takes two things from an alert: which machines of the lab it names, and since when it fires.
+- **It proposes first.** Without `--autonomy first` nothing is changed. The annotation says what the
+  swarm would do and that it waits for a person.
+- **One run per alert.** An alert that stays active is not handled twice, alerts that fire while a
+  ticket runs belong to that ticket, and one watch takes at most five tickets (`--max-tickets`), so an
+  alert that comes and goes all night cannot spend the whole model budget.
+- **Silence means silence.** The swarm keeps away from an alert that is silenced or inhibited in Grafana.
+- **Nothing listens.** The swarm asks Grafana for its alerts, so there is no endpoint to protect.
+- **The annotation holds facts, not prose:** status, kinds of fault, actions, machines failing before
+  and after. No log text and no sentence a model wrote.
+
+The machine's id has to be there twice: as a label of the alert (any name), and in Loki as the label
+`machine` (or `--loki-label`). `run --loki` takes the logs from Loki too. Loki's credentials come from
+`LOKI_TOKEN`, `LOKI_USER` and `LOKI_TENANT`.
+
+**Checked so far:** the whole way, from the alert to the annotation, on the simulated platform, against a
+small local server that answers like Grafana and Loki, with the tests' oracle in place of a model. The
+reading half also against the public Grafana at play.grafana.org on 2026-12-23: 33 alerts and 560 log lines from 25 pods, read
+with this client. It paid off: asked for active alerts only, Grafana also listed four that were
+`unprocessed`, so the swarm checks the state itself. **Not done yet:** a run against a Grafana and a
+Loki of my own.
 
 ## Limitations
 
@@ -954,7 +995,7 @@ this backend with a real model.
 ## Tests and coverage
 
 ```bash
-.venv/bin/python -m pytest -q        # 881 tests, under two minutes
+.venv/bin/python -m pytest -q        # 945 tests, under two minutes
 .venv/bin/python tools/cov.py        # line coverage per module, no extra packages
 ```
 
@@ -966,7 +1007,7 @@ With coding agents. I set the goal and what the swarm may never do. Claude Code 
 most of the code; it gave parts of the offline fleet to worker agents on DeepSeek, one task each, and
 reviewed what came back. Five things found the mistakes:
 
-- **Tests**, 881 by now. Most were written right after the code they check, some before it.
+- **Tests**, 945 by now. Most were written right after the code they check, some before it.
 - **A second agent as the attacker.** It found 15 weak spots in the injection defence, among them a
   request that posed as a log field of its own and a metric that counted unread logs as read.
 - **Runs with a real model.** They found what neither the tests nor the review had: an attack that
