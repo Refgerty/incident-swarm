@@ -422,7 +422,10 @@ From the real machines:
    refused as busy. Verification decides the rest, and undoes the change if the machine does not
    end up running.
 2. **An update starts a new event list.** The OOM kills before the update are gone from it, so the
-   last exit is read from the events since the last launch, never from older history.
+   last exit is read from the events since the last launch, never from older history. They are not
+   lost: the earlier version of the machine still has them, if you ask for it with the `version`
+   parameter (checked on one machine, three updates out of three). The swarm leaves them alone on
+   purpose, because a kill before a fix does not explain what happens after it.
 3. **A health check's timestamp moves only when its status changes, and an update sets every check
    back to "warning" first.** So a check that passes after a fix carries a time after the fix,
    which is what verification asks for. The in-memory API at first kept the old time across a
