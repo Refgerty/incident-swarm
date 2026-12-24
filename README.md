@@ -496,6 +496,40 @@ printed, and an app-scoped token keeps a buggy caller away from every other app.
 report per incident (ground truth, alert, signatures, verified findings, the lead's plan, every
 action with its verification, the grade) plus its audit log and a summary, under `runs/`.
 
+### Why not replay a recorded investigation?
+
+A whole environment for every test is expensive. So it is tempting to record an investigation once, every tool
+call with its answer, and to play it to the next version of the agent. That works as long as the next version
+asks what the old one asked. The audit logs in `results/` can say how often it does, without another model
+call (`scripts/replay_gap.py`): of two runs of the same incident one is the recording, and the other asks its
+questions.
+
+| the next run | the player | questions without an answer | runs with at least one |
+| --- | --- | --- | --- |
+| the baseline again, nothing changed: 14 everyday incidents, five runs each | generous | 245 of 2,632 (9%) | 139 of 280 |
+| the swarm after a fix: 305 and 702 again, on the same 90 real machines | exact | 70 of 181 (39%) | 4 of 4 |
+| | generous | 3 of 181 (2%) | 2 of 4 |
+
+The exact player needs the same tool with the same arguments. For the generous one any machine of the same group
+will do. That is the best a clever player could reach, and often too good: a healthy machine answers for a broken
+one. Every run met the recording of each other run of its incident, which makes 280 for the five runs. An exact count
+is not possible there, because the in-memory API hands out its machine ids anew and the logs hold only ids.
+
+- **A recording runs out even when nothing has changed.** The baseline had the same code, the same prompt and a
+  temperature of 0.2 in all five runs, and still every second run asked something that the recording had no
+  answer to. The runs did not all start alike, because the repairs of one incident leave their releases behind
+  for the next. In the 72 pairs whose tickets opened with the same symptoms it is 31.
+- **The swarm stayed closer to its recordings.** Four runs are too few for a rate, but there is a reason for it:
+  code decides which machines the scouts look at, and their first message already holds the state and the logs.
+  The less a model has to ask for, the longer a recording should last.
+- **One run says little.** The outcome was right in some of the five runs and wrong in others in 5 of the 14
+  incidents.
+
+So this lab does not play answers back. The in-memory API holds the whole incident and answers whatever the next
+version asks, and the grader looks at what is healthy in the end, not at how alike two reports are. A hard
+incident on 1000 machines takes 22 seconds. Whether a real platform behaves like that, only real machines can
+say, and they [had objections](#what-the-runs-taught).
+
 ## Prompt injection as an engineering constraint
 
 The swarm works from logs, and logs hold text that other people write. A request path and a user agent
@@ -995,7 +1029,7 @@ lines from 25 pods, read with this client. It paid off: Grafana's list also hold
 ## Tests and coverage
 
 ```bash
-.venv/bin/python -m pytest -q        # 945 tests, under two minutes
+.venv/bin/python -m pytest -q        # 957 tests, about two minutes
 .venv/bin/python tools/cov.py        # line coverage per module, no extra packages
 ```
 
@@ -1007,7 +1041,7 @@ With coding agents. I set the goal and what the swarm may never do. Claude Code 
 most of the code; it gave parts of the offline fleet to worker agents on DeepSeek, one task each, and
 reviewed what came back. Five things found the mistakes:
 
-- **Tests**, 945 by now. Most were written right after the code they check, some before it.
+- **Tests**, 957 by now. Most were written right after the code they check, some before it.
 - **A second agent as the attacker.** It found 15 weak spots in the injection defence, among them a
   request that posed as a log field of its own and a metric that counted unread logs as read.
 - **Runs with a real model.** They found what neither the tests nor the review had: an attack that
